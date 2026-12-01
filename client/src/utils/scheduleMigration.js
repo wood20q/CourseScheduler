@@ -348,6 +348,10 @@ export function createScheduleSnapshot(schedule, studentName = '') {
 /**
  * Parse a Schedule Snapshot (or legacy schedule payload) into normalized schedule + metadata.
  */
+export function formatSnapshotOwner(studentName) {
+  return (typeof studentName === 'string' && studentName.trim()) || 'Shared Schedule';
+}
+
 export function parseScheduleSnapshot(data) {
   const isObject = data && typeof data === 'object' && !Array.isArray(data);
   const rawName = isObject && typeof data.studentName === 'string' ? data.studentName.trim() : '';

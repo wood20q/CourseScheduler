@@ -11,6 +11,23 @@ vi.mock('../services/scheduleApi', () => ({
   moveCourseInSchedule: vi.fn()
 }));
 
+function seedActiveSchedule() {
+  const mySchedule = createEmptySchedule();
+  mySchedule.years[0][0] = [
+    { id: 1, code: 'CS120', name: 'Intro to Python', credits: 1, prerequisites: [], corequisites: [] }
+  ];
+  localStorage.setItem('course_scheduler_data', JSON.stringify(mySchedule));
+  localStorage.setItem('course_scheduler_student_name', 'Alex Rivera');
+}
+
+async function openSnapshotReadOnly(payload, fileName) {
+  fireEvent.click(screen.getByRole('button', { name: /import \/ export/i }));
+  const fileInput = document.getElementById('scheduleFileInput');
+  const file = new File([JSON.stringify(payload)], fileName, { type: 'application/json' });
+  fireEvent.change(fileInput, { target: { files: [file] } });
+  fireEvent.click(await screen.findByRole('button', { name: /view read-only/i }));
+}
+
 describe('App - Student Name & Read-Only Schedule Sharing', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -32,10 +49,7 @@ describe('App - Student Name & Read-Only Schedule Sharing', () => {
   });
 
   it('opens a Schedule Snapshot in Read-Only Mode without modifying localStorage, allows inspection, and exits cleanly', async () => {
-    const mySchedule = createEmptySchedule();
-    mySchedule.years[0][0] = [{ id: 1, code: 'CS120', name: 'Intro to Python', credits: 1, prerequisites: [], corequisites: [] }];
-    localStorage.setItem('course_scheduler_data', JSON.stringify(mySchedule));
-    localStorage.setItem('course_scheduler_student_name', 'Alex Rivera');
+    seedActiveSchedule();
 
     const sharedSchedule = createEmptySchedule();
     sharedSchedule.years[0][0] = [{ id: 2, code: 'CS220', name: 'Data Structures', credits: 1, prerequisites: [['CS120']], corequisites: [] }];
@@ -49,12 +63,7 @@ describe('App - Student Name & Read-Only Schedule Sharing', () => {
     render(<App />);
     expect(await screen.findByText('CS120')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /import \/ export/i }));
-    const fileInput = document.getElementById('scheduleFileInput');
-    const file = new File([JSON.stringify(snapshot)], 'Jordan_Lee_Schedule.json', { type: 'application/json' });
-    fireEvent.change(fileInput, { target: { files: [file] } });
-
-    fireEvent.click(await screen.findByRole('button', { name: /view read-only/i }));
+    await openSnapshotReadOnly(snapshot, 'Jordan_Lee_Schedule.json');
 
     // Banner and shared schedule visible
     expect(screen.getByRole('status')).toHaveTextContent(/read-only/i);
@@ -84,10 +93,7 @@ describe('App - Student Name & Read-Only Schedule Sharing', () => {
   });
 
   it('adopts a Schedule Snapshot from Read-Only Mode and falls back to Shared Schedule for legacy files without studentName', async () => {
-    const mySchedule = createEmptySchedule();
-    mySchedule.years[0][0] = [{ id: 1, code: 'CS120', name: 'Intro to Python', credits: 1, prerequisites: [], corequisites: [] }];
-    localStorage.setItem('course_scheduler_data', JSON.stringify(mySchedule));
-    localStorage.setItem('course_scheduler_student_name', 'Alex Rivera');
+    seedActiveSchedule();
 
     const legacyShared = createEmptySchedule();
     legacyShared.years[0][0] = [{ id: 2, code: 'CS220', name: 'Data Structures', credits: 1, prerequisites: [['CS120']], corequisites: [] }];
@@ -95,12 +101,7 @@ describe('App - Student Name & Read-Only Schedule Sharing', () => {
     render(<App />);
     expect(await screen.findByText('CS120')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /import \/ export/i }));
-    const fileInput = document.getElementById('scheduleFileInput');
-    const file = new File([JSON.stringify(legacyShared)], 'legacy.json', { type: 'application/json' });
-    fireEvent.change(fileInput, { target: { files: [file] } });
-
-    fireEvent.click(await screen.findByRole('button', { name: /view read-only/i }));
+    await openSnapshotReadOnly(legacyShared, 'legacy.json');
     expect(screen.getByRole('status')).toHaveTextContent(/Shared Schedule/i);
 
     fireEvent.click(screen.getByRole('button', { name: /import as my schedule/i }));

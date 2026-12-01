@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { validateSchedule, createScheduleSnapshot, parseScheduleSnapshot } from "../utils/scheduleMigration";
+import {
+    validateSchedule,
+    createScheduleSnapshot,
+    parseScheduleSnapshot,
+    formatSnapshotOwner
+} from "../utils/scheduleMigration";
 
 function getCoursesCount(sched) {
     if (!sched) return 0;
@@ -8,14 +13,15 @@ function getCoursesCount(sched) {
 }
 
 function ImportExportDialog({
-    schedule,
-    studentName = "Student",
+    snapshot,
     isReadOnly = false,
     onClose,
     onImportSchedule,
     onViewReadOnly,
     onResetSchedule
 }) {
+    const schedule = snapshot?.schedule;
+    const studentName = snapshot?.studentName ?? "Student";
     const [pendingSnapshot, setPendingSnapshot] = useState(null);
     const [selectedFileName, setSelectedFileName] = useState('');
     const [error, setError] = useState(null);
@@ -78,15 +84,13 @@ function ImportExportDialog({
 
     const handleViewReadOnly = () => {
         if (!pendingSnapshot) return;
-        if (onViewReadOnly) {
-            onViewReadOnly(pendingSnapshot);
-        }
+        onViewReadOnly(pendingSnapshot);
         onClose();
     };
 
     const handleConfirmImport = () => {
         if (!pendingSnapshot) return;
-        onImportSchedule(pendingSnapshot.schedule, pendingSnapshot.studentName);
+        onImportSchedule(pendingSnapshot);
         onClose();
     };
 
@@ -154,18 +158,16 @@ function ImportExportDialog({
                     {pendingSnapshot && (
                         <div className="importWarningBox">
                             <p className="importWarningText">
-                                <strong>Schedule Snapshot:</strong> {pendingSnapshot.studentName || "Shared Schedule"} ({newCourseCount} {newCourseCount === 1 ? 'course' : 'courses'}). View it read-only without affecting your saved schedule ({currentCourseCount} {currentCourseCount === 1 ? 'course' : 'courses'}), or import it to replace your active schedule.
+                                <strong>Schedule Snapshot:</strong> {formatSnapshotOwner(pendingSnapshot.studentName)} ({newCourseCount} {newCourseCount === 1 ? 'course' : 'courses'}). View it read-only without affecting your saved schedule ({currentCourseCount} {currentCourseCount === 1 ? 'course' : 'courses'}), or import it to replace your active schedule.
                             </p>
                             <div className="importWarningButtons">
-                                {onViewReadOnly && (
-                                    <button
-                                        type="button"
-                                        className="btn-submit"
-                                        onClick={handleViewReadOnly}
-                                    >
-                                        View Read-Only
-                                    </button>
-                                )}
+                                <button
+                                    type="button"
+                                    className="btn-submit"
+                                    onClick={handleViewReadOnly}
+                                >
+                                    View Read-Only
+                                </button>
                                 <button
                                     type="button"
                                     className="btn-confirm-import"

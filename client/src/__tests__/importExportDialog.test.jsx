@@ -23,8 +23,7 @@ describe('ImportExportDialog - Schedule Snapshot & Read-Only Flow', () => {
 
     render(
       <ImportExportDialog
-        schedule={schedule}
-        studentName="Taylor Swift"
+        snapshot={{ schedule, studentName: 'Taylor Swift' }}
         onClose={vi.fn()}
         onImportSchedule={vi.fn()}
         onViewReadOnly={vi.fn()}
@@ -69,8 +68,7 @@ describe('ImportExportDialog - Schedule Snapshot & Read-Only Flow', () => {
 
     render(
       <ImportExportDialog
-        schedule={currentSchedule}
-        studentName="Taylor Swift"
+        snapshot={{ schedule: currentSchedule, studentName: 'Taylor Swift' }}
         onClose={onClose}
         onImportSchedule={onImportSchedule}
         onViewReadOnly={onViewReadOnly}
@@ -100,6 +98,7 @@ describe('ImportExportDialog - Schedule Snapshot & Read-Only Flow', () => {
     fireEvent.change(fileInput, { target: { files: [file] } });
     fireEvent.click(await screen.findByRole('button', { name: /import as my schedule/i }));
     expect(onImportSchedule).toHaveBeenCalledTimes(1);
-    expect(onImportSchedule.mock.calls[0][1]).toBe('Jordan Lee');
+    expect(onImportSchedule.mock.calls[0][0].studentName).toBe('Jordan Lee');
+    expect(onImportSchedule.mock.calls[0][0].schedule.years[0][0][0].code).toBe('CS120');
   });
 });

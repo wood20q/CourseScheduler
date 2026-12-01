@@ -20,7 +20,8 @@ import {
   addCourseToSchedule,
   removeCourseFromSchedule,
   moveCourseInSchedule,
-  toggleCourseWaiver
+  toggleCourseWaiver,
+  formatSnapshotOwner
 } from './utils/scheduleMigration'
 import { validateSchedule } from './utils/requirementEngine'
 
@@ -72,7 +73,7 @@ function App() {
   const isReadOnly = Boolean(readOnlySnapshot)
   const displayedSchedule = readOnlySnapshot ? readOnlySnapshot.schedule : schedule
   const displayedStudentName = readOnlySnapshot
-    ? (readOnlySnapshot.studentName || 'Shared Schedule')
+    ? formatSnapshotOwner(readOnlySnapshot.studentName)
     : studentName
 
   useEffect(() => {
@@ -133,18 +134,21 @@ function App() {
     return validateSchedule(displayedSchedule, catalogWithRules)
   }, [displayedSchedule, catalogWithRules])
 
-  const handleAddCourse = async (termList, course) => {
+  const whenEditable = (fn) => (...args) => {
     if (isReadOnly) return
+    return fn(...args)
+  }
+
+  const handleAddCourse = whenEditable(async (termList, course) => {
     try {
       const updatedSchedule = await apiAddCourse(termList, course, schedule)
       setSchedule(updatedSchedule)
     } catch (error) {
       alert(`Could not add course: ${error.message}`)
     }
-  }
+  })
 
-  const handleRemoveCourse = async (code) => {
-    if (isReadOnly) return
+  const handleRemoveCourse = whenEditable(async (code) => {
     setSchedule((prev) => removeCourseFromSchedule(prev, code))
     setManagedCourse(null)
     try {
@@ -152,10 +156,9 @@ function App() {
     } catch {
       // client-side state already updated
     }
-  }
+  })
 
-  const handleMoveCourse = async (targetLocation, code) => {
-    if (isReadOnly) return
+  const handleMoveCourse = whenEditable(async (targetLocation, code) => {
     setSchedule((prev) => moveCourseInSchedule(prev, code, targetLocation))
     setManagedCourse(null)
     try {
@@ -163,10 +166,9 @@ function App() {
     } catch {
       // client-side state already updated
     }
-  }
+  })
 
-  const handleUpdateCourse = (updatedCourse) => {
-    if (isReadOnly) return
+  const handleUpdateCourse = whenEditable((updatedCourse) => {
     const cleanCode = updatedCourse.code.toLowerCase().trim()
     setSchedule((prev) => ({
       transferCourses: (prev.transferCourses || []).map((c) =>
@@ -181,10 +183,9 @@ function App() {
       )
     }))
     setManagedCourse(null)
-  }
+  })
 
-  const handleToggleWaiver = (courseCode) => {
-    if (isReadOnly) return
+  const handleToggleWaiver = whenEditable((courseCode) => {
     const cleanCode = String(courseCode || '').trim().toUpperCase()
     setSchedule((prev) => toggleCourseWaiver(prev, courseCode))
     setManagedCourse((prev) => {
@@ -198,29 +199,27 @@ function App() {
         course: { ...prev.course, isWaived: !prev.course.isWaived }
       }
     })
-  }
+  })
 
-  const handleResetSchedule = () => {
-    if (isReadOnly) return
+  const handleResetSchedule = whenEditable(() => {
     setSchedule(createEmptySchedule())
-  }
+  })
 
-  const handleAddTransferCourse = (targetLocation, newCourse) => {
-    if (isReadOnly) return
+  const handleAddTransferCourse = whenEditable((targetLocation, newCourse) => {
     setSchedule((prev) => addCourseToSchedule(prev, newCourse, targetLocation))
-  }
+  })
 
-  const handleImportSnapshot = (newSchedule, importedName = null) => {
-    setSchedule(migrateSchedule(newSchedule))
-    if (typeof importedName === 'string' && importedName.trim()) {
-      setStudentName(importedName.trim())
+  const handleImportSnapshot = (snapshot) => {
+    if (!snapshot) return
+    setSchedule(migrateSchedule(snapshot.schedule))
+    if (typeof snapshot.studentName === 'string' && snapshot.studentName.trim()) {
+      setStudentName(snapshot.studentName.trim())
     }
     setReadOnlySnapshot(null)
   }
 
   const handleAdoptReadOnlySnapshot = () => {
-    if (!readOnlySnapshot) return
-    handleImportSnapshot(readOnlySnapshot.schedule, readOnlySnapshot.studentName)
+    handleImportSnapshot(readOnlySnapshot)
   }
 
   const allScheduledCourses = (displayedSchedule.transferCourses || []).concat((displayedSchedule.years || []).flat(2))
@@ -367,8 +366,7 @@ function App() {
       )}
       {isIODialogOpen && (
         <ImportExportDialog
-          schedule={displayedSchedule}
-          studentName={displayedStudentName}
+          snapshot={{ schedule: displayedSchedule, studentName: displayedStudentName }}
           isReadOnly={isReadOnly}
           onClose={() => setIsIODialogOpen(false)}
           onImportSchedule={handleImportSnapshot}
