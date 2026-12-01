@@ -263,8 +263,8 @@ main,
 
 .courseArea {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 0.75em;
+  grid-template-columns: 1fr;
+  gap: 0.55em;
   min-width: 0;
 }
 
@@ -285,7 +285,8 @@ main,
     "courseDescription courseDescription"
     "addCourseButton addCourseButton";
   max-width: 100%;
-  overflow: hidden;
+  overflow: visible;
+  position: relative;
   word-break: break-word;
 }
 
@@ -309,12 +310,65 @@ main,
   cursor: pointer;
 }
 
-.scheduleArea .course > :not(.code, .credits) {
+.scheduleArea .course {
+  display: flex !important;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4em;
+  margin-top: 0.5em;
+  padding: 0.45em 0.75em;
+  border-radius: 14px;
+  min-height: 42px;
+  box-sizing: border-box;
+  width: 100%;
+  overflow: hidden;
+}
+
+.scheduleArea .course > :not(.code, .credits, .req-flag-container) {
+  display: none !important;
+}
+
+.scheduleArea .course .code {
+  font-size: 1.05em;
+  font-weight: 700;
+  margin: 0;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.scheduleArea .course .req-flag-container {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.credits-compact {
   display: none;
 }
 
-.scheduleArea .course {
-  grid-template-areas: "courseCode courseCredits";
+.credits-full {
+  display: inline;
+}
+
+.scheduleArea .course .credits {
+  font-size: 0.85em;
+  margin: 0;
+  white-space: nowrap;
+  color: var(--subtext0);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.scheduleArea .course .credits-full {
+  display: none !important;
+}
+
+.scheduleArea .course .credits-compact {
+  display: inline !important;
 }
 
 /* Add Course Dialog Styles */
@@ -984,3 +1038,637 @@ main,
 .btnClearFilter:hover {
   color: var(--pink);
 }
+
+.course:hover,
+.course:focus-within {
+  z-index: 50;
+}
+
+/* Requirement Flag: Rounded Status Pill & Inspector Modal (Single-line) */
+.req-flag-container {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  z-index: 10;
+}
+
+.req-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18em 0.55em;
+  border-radius: 9999px;
+  font-size: 0.68em;
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+  background: none;
+  font-family: inherit;
+  border: 1.5px solid transparent;
+  transition: transform 0.12s ease, filter 0.12s ease;
+  white-space: nowrap;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.req-badge-pill:hover {
+  transform: scale(1.05);
+  filter: brightness(1.15);
+}
+
+.req-badge-pill.unsatisfied {
+  background-color: rgba(243, 139, 168, 0.22);
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.req-badge-pill.waived {
+  background-color: rgba(249, 226, 175, 0.22);
+  color: var(--yellow);
+  border-color: var(--yellow);
+}
+
+.req-badge-pill.satisfied {
+  background-color: rgba(166, 227, 161, 0.22);
+  color: var(--green);
+  border-color: var(--green);
+}
+
+/* Card highlight borders */
+.course.has-unsatisfied-req {
+  border-left: 4px solid var(--red) !important;
+}
+
+.course.has-waived-req {
+  border-left: 4px solid var(--yellow) !important;
+}
+
+/* Inspector Modal */
+.req-inspector-modal {
+  max-width: 500px;
+  width: 90%;
+}
+
+.inspector-status-card {
+  background-color: var(--surface0);
+  border-radius: 6px;
+  padding: 1em;
+  margin: 1em 0;
+  border: 1px solid var(--surface1);
+}
+
+.inspector-status-title {
+  font-size: 0.75em;
+  text-transform: uppercase;
+  color: var(--subtext0);
+  font-weight: 700;
+}
+
+.inspector-status-badge {
+  display: inline-block;
+  padding: 0.3em 0.8em;
+  border-radius: 9999px;
+  font-size: 0.78em;
+  font-weight: 700;
+  margin-top: 0.5em;
+}
+
+.inspector-status-badge.unsatisfied {
+  background-color: rgba(243, 139, 168, 0.25);
+  color: var(--red);
+  border: 1px solid var(--red);
+}
+
+.inspector-status-badge.waived {
+  background-color: rgba(249, 226, 175, 0.25);
+  color: var(--yellow);
+  border: 1px solid var(--yellow);
+}
+
+.inspector-missing-text {
+  margin-top: 0.6em;
+  font-size: 0.85em;
+  color: var(--text);
+}
+
+.inspector-sections {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1em;
+  margin-top: 1em;
+}
+
+.inspector-section {
+  background-color: var(--surface0);
+  padding: 0.8em;
+  border-radius: 6px;
+  border: 1px solid var(--surface1);
+}
+
+.inspector-section h3 {
+  font-size: 0.85em;
+  color: var(--subtext1);
+  margin-bottom: 0.3em;
+}
+
+.inspector-desc {
+  font-size: 0.7em;
+  color: var(--subtext0);
+  margin-bottom: 0.5em;
+}
+
+.inspector-value {
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.btn-apply-waiver {
+  background-color: var(--yellow) !important;
+  color: var(--crust) !important;
+}
+
+.btn-revoke-waiver {
+  background-color: var(--surface2) !important;
+  color: var(--text) !important;
+}
+
+/* ==========================================================================
+   Add Course Dialog Requirement Check & Waiver Workflow Styles
+   ========================================================================== */
+
+.addCourseDialogWrapper {
+  max-width: 560px;
+}
+
+.dialogHeaderRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  margin-bottom: 0.3em;
+}
+
+@media (min-width: 480px) {
+  .dialogHeaderRow {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+/* --- Common Requirement Badges --- */
+.req-type-pill {
+  display: inline-block;
+  font-size: 0.7em;
+  font-weight: 700;
+  padding: 0.15em 0.5em;
+  border-radius: 9999px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.req-type-pill.prereq,
+.badge-type.prereq {
+  background-color: rgba(243, 139, 168, 0.2);
+  color: var(--red);
+  border: 1px solid rgba(243, 139, 168, 0.4);
+}
+
+.req-type-pill.coreq,
+.badge-type.coreq {
+  background-color: rgba(137, 180, 250, 0.2);
+  color: var(--blue);
+  border: 1px solid rgba(137, 180, 250, 0.4);
+}
+
+/* --- Add Course Form --- */
+.add-course-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85em;
+}
+
+.term-selector-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75em;
+}
+
+.requirement-audit-card {
+  background-color: var(--mantle);
+  border: 1.5px solid var(--surface2);
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.waiver-box {
+  background-color: rgba(24, 24, 37, 0.7);
+  border: 1px dashed var(--yellow);
+  border-radius: 8px;
+  padding: 0.65em 0.8em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3em;
+  margin-top: 0.3em;
+}
+
+.waiver-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--yellow);
+  font-size: 0.88em;
+}
+
+.waiver-checkbox-label input[type="checkbox"] {
+  width: 1.1em;
+  height: 1.1em;
+  accent-color: var(--yellow);
+  cursor: pointer;
+}
+
+.waiver-caption {
+  font-size: 0.76em;
+  color: var(--subtext0);
+  line-height: 1.35;
+  padding-left: 1.7em;
+}
+
+.btn-waived-action {
+  background: linear-gradient(135deg, var(--peach), var(--yellow)) !important;
+  color: var(--crust) !important;
+  font-weight: 700 !important;
+  border: none !important;
+}
+
+.btn-disabled {
+  opacity: 0.45;
+  cursor: not-allowed !important;
+  background-color: var(--surface2) !important;
+  color: var(--subtext0) !important;
+}
+
+/* --- Requirement Audit Card Details --- */
+.term-inline-group label {
+  font-size: 0.85em;
+  margin-bottom: 0.25em;
+}
+
+.audit-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: var(--surface0);
+  padding: 0.6em 0.9em;
+  border-bottom: 1px solid var(--surface2);
+}
+
+.audit-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+}
+
+.audit-card-title {
+  font-weight: 700;
+  font-size: 0.9em;
+  color: var(--mauve);
+}
+
+.audit-target-term {
+  font-size: 0.75em;
+  color: var(--subtext0);
+}
+
+.audit-badge {
+  font-size: 0.72em;
+  font-weight: 700;
+  padding: 0.2em 0.6em;
+  border-radius: 9999px;
+  text-transform: uppercase;
+}
+
+.audit-badge.satisfied {
+  background-color: rgba(166, 227, 161, 0.2);
+  color: var(--green);
+  border: 1px solid var(--green);
+}
+
+.audit-badge.unsatisfied {
+  background-color: rgba(243, 139, 168, 0.2);
+  color: var(--red);
+  border: 1px solid var(--red);
+}
+
+.audit-badge.waived {
+  background-color: rgba(203, 166, 247, 0.2);
+  color: var(--mauve);
+  border: 1px solid var(--mauve);
+}
+
+.audit-card-body {
+  padding: 0.75em 0.9em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.audit-empty-notice {
+  font-size: 0.85em;
+  color: var(--subtext1);
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.audit-empty-notice .icon {
+  color: var(--green);
+}
+
+.audit-checklist {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+}
+
+.audit-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6em;
+  padding: 0.5em 0.7em;
+  border-radius: 8px;
+  font-size: 0.85em;
+  background-color: var(--surface0);
+  border-left: 3px solid transparent;
+}
+
+.audit-item.met {
+  border-left-color: var(--green);
+}
+
+.audit-item.missing {
+  border-left-color: var(--red);
+  background-color: rgba(243, 139, 168, 0.08);
+}
+
+.audit-item.alternative {
+  border-left-color: var(--surface2);
+  background-color: rgba(147, 153, 178, 0.08);
+  opacity: 0.85;
+}
+
+.audit-status-icon {
+  font-size: 1em;
+  line-height: 1.2;
+}
+
+.audit-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  flex: 1;
+}
+
+.audit-item-main {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.badge-type {
+  font-size: 0.68em;
+  font-weight: 700;
+  padding: 0.1em 0.45em;
+  border-radius: 9999px;
+  text-transform: uppercase;
+}
+
+.audit-item-code {
+  color: var(--text);
+  font-size: 0.92em;
+}
+
+.audit-item-desc {
+  font-size: 0.78em;
+  color: var(--subtext0);
+}
+
+
+
+/* ==========================================================================
+   Manage Course Dialog: Downstream Warnings & Waivers Workflow
+   ========================================================================== */
+
+.manage-course-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85em;
+}
+
+/* Prerequisite Status & Waiver Strip */
+.manage-requirement-strip {
+  background-color: var(--mantle);
+  border: 1px solid var(--surface2);
+  border-radius: 12px;
+  padding: 0.7em 0.9em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+}
+
+.manage-req-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.manage-req-title {
+  font-size: 0.88em;
+  font-weight: 600;
+  color: var(--subtext1);
+}
+
+.manage-missing-desc {
+  font-size: 0.82em;
+  color: var(--red);
+  line-height: 1.35;
+}
+
+.manage-missing-desc.waived {
+  color: var(--mauve);
+}
+
+.manage-waiver-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+  margin-top: 0.3em;
+  padding-top: 0.4em;
+  border-top: 1px dashed var(--surface2);
+}
+
+/* Move Course Form */
+.manage-move-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85em;
+}
+
+.manage-term-row {
+  display: flex;
+  gap: 1em;
+}
+
+.manage-term-row .term-inline-group {
+  flex: 1;
+}
+
+/* Real-time Schedule Impact Timeline Strip */
+.manage-impact-strip {
+  border-radius: 12px;
+  padding: 0.7em 0.85em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  margin-top: 0.4em;
+}
+
+.manage-impact-strip.clean {
+  background-color: rgba(166, 227, 161, 0.08);
+  border: 1px solid var(--green);
+  color: var(--green);
+  font-size: 0.84em;
+}
+
+.manage-impact-strip.has-impact {
+  background-color: rgba(249, 226, 175, 0.08);
+  border: 1.5px solid var(--yellow);
+}
+
+.impact-strip-header {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: 0.86em;
+  color: var(--text);
+}
+
+.timeline-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+}
+
+.timeline-flow {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--subtext1);
+  margin-top: 0.2em;
+}
+
+.flow-step.current {
+  color: var(--subtext0);
+}
+
+.flow-step.target {
+  color: var(--mauve);
+}
+
+.timeline-affected {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+  margin-top: 0.3em;
+}
+
+.timeline-item {
+  font-size: 0.8em;
+  color: var(--subtext1);
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.timeline-badge {
+  background-color: var(--red);
+  color: var(--crust);
+  font-size: 0.7em;
+  font-weight: 800;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+
+.timeline-item-reason {
+  font-size: 0.85em;
+  color: var(--red);
+  margin-left: 0.3em;
+}
+
+.manage-impact-ack {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 0.82em;
+  color: var(--yellow);
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 0.3em;
+}
+
+.manage-impact-ack input[type="checkbox"] {
+  accent-color: var(--yellow);
+}
+
+/* Danger Zone: Downstream Removal Warnings */
+.manage-remove-warning {
+  background-color: rgba(235, 160, 172, 0.1);
+  border: 1px solid var(--red);
+  border-radius: 8px;
+  padding: 0.6em;
+  margin: 0.5em 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3em;
+}
+
+.remove-warning-text {
+  font-size: 0.82em;
+  color: var(--red);
+  line-height: 1.3;
+}
+
+.remove-reassurance {
+  font-size: 0.76em;
+  color: var(--subtext0);
+  font-style: italic;
+}
+
+.downstream-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.3em 0 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+}
+
+.downstream-list.compact li {
+  font-size: 0.8em;
+  color: var(--subtext1);
+}
+
+
+

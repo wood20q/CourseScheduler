@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import Year from './components/Year'
 import AvailableCourses from './components/AvailableCourses'
 import AddCourseDialog from './components/AddCourseDialog'
@@ -6,6 +6,7 @@ import ManageCourseDialog from './components/ManageCourseDialog'
 import ImportExportDialog from './components/ImportExportDialog'
 import TransferCreditsSection from './components/TransferCreditsSection'
 import AddTransferCourseDialog from './components/AddTransferCourseDialog'
+import RequirementInspectorModal from './components/RequirementInspectorModal'
 import { 
   addCourseToSchedule as apiAddCourse, 
   removeCourseFromSchedule as apiRemoveCourse, 
@@ -18,10 +19,21 @@ import {
   calculateTotalCredits,
   addCourseToSchedule,
   removeCourseFromSchedule,
-  moveCourseInSchedule
+  moveCourseInSchedule,
+  toggleCourseWaiver
 } from './utils/scheduleMigration'
+import { validateSchedule } from './utils/requirementEngine'
 
 const studentName = "Chad Quick"
+
+export const FALLBACK_CATALOG = [
+  { id: 1, name: "Intro to Python", code: "CS120", credits: 1, description: "Intro to structured and object-oriented programming...", prerequisites: [], corequisites: [] },
+  { id: 2, name: "Data Structures and Algorithms", code: "CS220", credits: 1, description: "In-depth study of data structures, complexity, and sorting.", prerequisites: [['CS120']], corequisites: [] },
+  { id: 3, name: "Calculus I", code: "MATH101", credits: 1, description: "Fundamentals of limits, derivatives, and integrals.", prerequisites: [], corequisites: [] },
+  { id: 10, name: "General Physics", code: "PHYS200", credits: 1, description: "Calculus-based mechanics, thermodynamics, and waves.", prerequisites: [], corequisites: [['MATH101']] },
+  { id: 16, name: "Software Engineering", code: "CS350", credits: 1, description: "Methodologies for software design, testing, agile development, and team project management.", prerequisites: [['CS220', 'CS240']], corequisites: [] },
+  { id: 19, name: "Cybersecurity Fundamentals", code: "CS240", credits: 1, description: "Core concepts of network security, cryptography, vulnerability assessment, and defense strategies.", prerequisites: [['CS120']], corequisites: [] }
+]
 
 function App() {
   const [schedule, setSchedule] = useState(() => {
@@ -35,12 +47,14 @@ function App() {
     }
     return createEmptySchedule()
   })
+
   const [availCourses, setAvailCourses] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [fetchError, setFetchError] = useState(null)
 
   const [selectedCourse, setSelectedCourse] = useState(null)
   const [managedCourse, setManagedCourse] = useState(null)
+  const [inspectedRequirement, setInspectedRequirement] = useState(null)
   const [isIODialogOpen, setIsIODialogOpen] = useState(false)
   const [isAddTransferOpen, setIsAddTransferOpen] = useState(false)
 
@@ -78,6 +92,21 @@ function App() {
       })
       .finally(() => setIsLoading(false))
   }, [])
+
+  // Augmented catalog with prerequisite/corequisite rules directly from course definitions
+  const catalogWithRules = useMemo(() => {
+    const baseList = (availCourses && availCourses.length > 0) ? availCourses : FALLBACK_CATALOG
+    return baseList.map(c => ({
+      ...c,
+      prerequisites: c.prerequisites || [],
+      corequisites: c.corequisites || []
+    }))
+  }, [availCourses])
+
+  // Real-time schedule validation
+  const validationResult = useMemo(() => {
+    return validateSchedule(schedule, catalogWithRules)
+  }, [schedule, catalogWithRules])
 
   const handleAddCourse = async (termList, course) => {
     try {
@@ -125,6 +154,22 @@ function App() {
     setManagedCourse(null)
   }
 
+  const handleToggleWaiver = (courseCode) => {
+    const cleanCode = String(courseCode || '').trim().toUpperCase()
+    setSchedule((prev) => toggleCourseWaiver(prev, courseCode))
+    setManagedCourse((prev) => {
+      if (!prev || String(prev.code || '').trim().toUpperCase() !== cleanCode) return prev
+      return { ...prev, isWaived: !prev.isWaived }
+    })
+    setInspectedRequirement((prev) => {
+      if (!prev || String(prev.course?.code || '').trim().toUpperCase() !== cleanCode) return prev
+      return {
+        ...prev,
+        course: { ...prev.course, isWaived: !prev.course.isWaived }
+      }
+    })
+  }
+
   const handleResetSchedule = () => {
     setSchedule(createEmptySchedule())
   }
@@ -134,6 +179,21 @@ function App() {
   }
 
   const allScheduledCourses = (schedule.transferCourses || []).concat((schedule.years || []).flat(2))
+
+  // Enriched schedule for rendering with diagnostics
+  const enrichedYears = useMemo(() => {
+    return (schedule.years || []).map((year, yIdx) => {
+      return year.map((term, tIdx) => {
+        return term.map((course, cIdx) => {
+          const diag = validationResult.diagnosticsMap.get(`term-${yIdx}-${tIdx}-${cIdx}`)
+          return {
+            ...course,
+            validation: diag
+          }
+        })
+      })
+    })
+  }, [schedule.years, validationResult.diagnosticsMap])
 
   return (
     <div className="app-container">
@@ -171,7 +231,7 @@ function App() {
             <AvailableCourses 
               onSelectCourse={(course) => setSelectedCourse(course)} 
               onOpenAddTransferCourse={() => setIsAddTransferOpen(true)}
-              courseList={availCourses} 
+              courseList={catalogWithRules} 
               schedule={allScheduledCourses}
             />
           )}
@@ -183,12 +243,13 @@ function App() {
             onCourseClick={(course, location) => setManagedCourse({ ...course, currentTerm: location })}
           />
           <div className="scheduleArea">
-            {(schedule.years || []).map((year, i) => (
+            {enrichedYears.map((year, i) => (
               <Year 
                 key={i} 
                 yearNumber={i + 1} 
                 yearList={year} 
                 onCourseClick={(course, termList) => setManagedCourse({ ...course, currentTerm: termList })}
+                onInspectRequirement={(course, validation) => setInspectedRequirement({ course, validation })}
               />
             ))}
           </div>
@@ -197,13 +258,15 @@ function App() {
       {selectedCourse && (
         <AddCourseDialog
           course={selectedCourse}
+          schedule={schedule}
+          catalogCourses={catalogWithRules}
           onClose={() => setSelectedCourse(null)}
           onConfirm={handleAddCourse}
         />
       )}
       {isAddTransferOpen && (
         <AddTransferCourseDialog
-          catalogCourses={availCourses}
+          catalogCourses={catalogWithRules}
           onClose={() => setIsAddTransferOpen(false)}
           onConfirm={handleAddTransferCourse}
         />
@@ -211,11 +274,13 @@ function App() {
       {managedCourse && (
         <ManageCourseDialog
           course={managedCourse}
+          schedule={schedule}
+          catalogCourses={catalogWithRules}
           onClose={() => setManagedCourse(null)}
           onRemove={handleRemoveCourse}
           onMove={handleMoveCourse}
           onUpdate={handleUpdateCourse}
-          catalogCourses={availCourses}
+          onToggleWaiver={handleToggleWaiver}
         />
       )}
       {isIODialogOpen && (
@@ -225,6 +290,14 @@ function App() {
           onClose={() => setIsIODialogOpen(false)}
           onImportSchedule={(newSchedule) => setSchedule(migrateSchedule(newSchedule))}
           onResetSchedule={handleResetSchedule}
+        />
+      )}
+      {inspectedRequirement && (
+        <RequirementInspectorModal
+          course={inspectedRequirement.course}
+          validation={inspectedRequirement.validation}
+          onClose={() => setInspectedRequirement(null)}
+          onToggleWaiver={handleToggleWaiver}
         />
       )}
     </div>

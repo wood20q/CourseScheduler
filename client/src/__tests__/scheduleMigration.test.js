@@ -9,9 +9,15 @@ import {
   parseLocation,
   formatLocationKey,
   isTransferLocation,
+  createTermLocation,
+  createTransferLocation,
+  formatLocationLabel,
+  isValidLocation,
   addCourseToSchedule,
   removeCourseFromSchedule,
-  moveCourseInSchedule
+  moveCourseInSchedule,
+  findCourseInSchedule,
+  toggleCourseWaiver
 } from '../utils/scheduleMigration';
 
 describe('scheduleMigration utils', () => {
@@ -111,10 +117,123 @@ describe('scheduleMigration utils', () => {
       expect(parseLocation(null)).toEqual({ type: 'transfer' });
     });
 
+    it('createTermLocation and createTransferLocation construct standard models', () => {
+      expect(createTermLocation(0, 1)).toEqual({ type: 'term', year: 0, term: 1 });
+      expect(createTermLocation('2', '1')).toEqual({ type: 'term', year: 2, term: 1 });
+      expect(createTransferLocation()).toEqual({ type: 'transfer' });
+    });
+
+    it('parseLocation parses various formats into standardized Location objects', () => {
+      // Tuples
+      expect(parseLocation([0, 1])).toEqual({ type: 'term', year: 0, term: 1 });
+      expect(parseLocation([3, 2])).toEqual({ type: 'term', year: 3, term: 2 });
+
+      // { year, term } objects
+      expect(parseLocation({ year: 2, term: 1 })).toEqual({ type: 'term', year: 2, term: 1 });
+      expect(parseLocation({ year: '1', term: '0' })).toEqual({ type: 'term', year: 1, term: 0 });
+
+      // Standardized term location
+      expect(parseLocation({ type: 'term', year: 3, term: 2 })).toEqual({ type: 'term', year: 3, term: 2 });
+
+      // Strings
+      expect(parseLocation('0,0')).toEqual({ type: 'term', year: 0, term: 0 });
+      expect(parseLocation('2, 1')).toEqual({ type: 'term', year: 2, term: 1 });
+      expect(parseLocation('transfer')).toEqual({ type: 'transfer' });
+
+      // Transfer objects
+      expect(parseLocation({ type: 'transfer' })).toEqual({ type: 'transfer' });
+      expect(parseLocation(createTransferLocation())).toEqual({ type: 'transfer' });
+
+      // Falsy fallback
+      expect(parseLocation(null)).toEqual({ type: 'transfer' });
+      expect(parseLocation(undefined)).toEqual({ type: 'transfer' });
+    });
+
     it('formatLocationKey formats keys consistently', () => {
       expect(formatLocationKey('transfer')).toBe('transfer');
+      expect(formatLocationKey(createTransferLocation())).toBe('transfer');
+      expect(formatLocationKey({ type: 'transfer' })).toBe('transfer');
       expect(formatLocationKey([0, 1])).toBe('0,1');
       expect(formatLocationKey('0,1')).toBe('0,1');
+      expect(formatLocationKey({ year: 2, term: 1 })).toBe('2,1');
+      expect(formatLocationKey(createTermLocation(3, 2))).toBe('3,2');
+    });
+
+    it('formatLocationLabel formats human-readable location labels', () => {
+      expect(formatLocationLabel('transfer')).toBe('Pre-College / Transfer Credits');
+      expect(formatLocationLabel(createTransferLocation())).toBe('Pre-College / Transfer Credits');
+      expect(formatLocationLabel({ type: 'transfer' })).toBe('Pre-College / Transfer Credits');
+      expect(formatLocationLabel(null)).toBe('Pre-College / Transfer Credits');
+
+      expect(formatLocationLabel([0, 0])).toBe('Year 1, Term 1');
+      expect(formatLocationLabel('0,0')).toBe('Year 1, Term 1');
+      expect(formatLocationLabel(createTermLocation(0, 0))).toBe('Year 1, Term 1');
+      expect(formatLocationLabel({ year: 0, term: 0 })).toBe('Year 1, Term 1');
+
+      expect(formatLocationLabel([2, 1])).toBe('Year 3, Term 2');
+      expect(formatLocationLabel('2,1')).toBe('Year 3, Term 2');
+      expect(formatLocationLabel(createTermLocation(2, 1))).toBe('Year 3, Term 2');
+
+      expect(formatLocationLabel([3, 2])).toBe('Year 4, Term 3');
+      expect(formatLocationLabel('3,2')).toBe('Year 4, Term 3');
+      expect(formatLocationLabel(createTermLocation(3, 2))).toBe('Year 4, Term 3');
+    });
+
+    it('isValidLocation validates location format and boundaries', () => {
+      // Valid transfer locations
+      expect(isValidLocation('transfer')).toBe(true);
+      expect(isValidLocation(createTransferLocation())).toBe(true);
+      expect(isValidLocation({ type: 'transfer' })).toBe(true);
+
+      // Valid term locations
+      expect(isValidLocation([0, 0])).toBe(true);
+      expect(isValidLocation([3, 2])).toBe(true);
+      expect(isValidLocation([1, 1])).toBe(true);
+      expect(isValidLocation('0,0')).toBe(true);
+      expect(isValidLocation('3,2')).toBe(true);
+      expect(isValidLocation(createTermLocation(0, 0))).toBe(true);
+      expect(isValidLocation(createTermLocation(3, 2))).toBe(true);
+      expect(isValidLocation({ year: 0, term: 0 })).toBe(true);
+      expect(isValidLocation({ year: 3, term: 2 })).toBe(true);
+      expect(isValidLocation({ type: 'term', year: 2, term: 1 })).toBe(true);
+
+      // Boundary violations - Year must be 0-3
+      expect(isValidLocation([-1, 0])).toBe(false);
+      expect(isValidLocation([4, 0])).toBe(false);
+      expect(isValidLocation('-1,0')).toBe(false);
+      expect(isValidLocation('4,0')).toBe(false);
+      expect(isValidLocation(createTermLocation(-1, 0))).toBe(false);
+      expect(isValidLocation(createTermLocation(4, 0))).toBe(false);
+      expect(isValidLocation({ year: -1, term: 0 })).toBe(false);
+      expect(isValidLocation({ year: 4, term: 0 })).toBe(false);
+
+      // Boundary violations - Term must be 0-2
+      expect(isValidLocation([0, -1])).toBe(false);
+      expect(isValidLocation([0, 3])).toBe(false);
+      expect(isValidLocation('0,-1')).toBe(false);
+      expect(isValidLocation('0,3')).toBe(false);
+      expect(isValidLocation(createTermLocation(0, -1))).toBe(false);
+      expect(isValidLocation(createTermLocation(0, 3))).toBe(false);
+      expect(isValidLocation({ year: 0, term: -1 })).toBe(false);
+      expect(isValidLocation({ year: 0, term: 3 })).toBe(false);
+
+      // Malformed or non-location inputs
+      expect(isValidLocation(null)).toBe(false);
+      expect(isValidLocation(undefined)).toBe(false);
+      expect(isValidLocation('')).toBe(false);
+      expect(isValidLocation('invalid')).toBe(false);
+      expect(isValidLocation('0,0,0')).toBe(false);
+      expect(isValidLocation([])).toBe(false);
+      expect(isValidLocation([0])).toBe(false);
+      expect(isValidLocation([0, 1, 2])).toBe(false);
+      expect(isValidLocation({})).toBe(false);
+      expect(isValidLocation({ type: 'unknown' })).toBe(false);
+      expect(isValidLocation({ type: 'term' })).toBe(false);
+      expect(isValidLocation({ year: 'abc', term: 0 })).toBe(false);
+      expect(isValidLocation({ year: 1.5, term: 0 })).toBe(false);
+      expect(isValidLocation({ year: 1, term: 1.5 })).toBe(false);
+      expect(isValidLocation(123)).toBe(false);
+      expect(isValidLocation(true)).toBe(false);
     });
 
     it('isTransferLocation identifies transfer targets', () => {
@@ -166,6 +285,130 @@ describe('scheduleMigration utils', () => {
       const movedToTransfer = moveCourseInSchedule(baseSchedule, 'CS101', 'transfer');
       expect(movedToTransfer.years[0][0]).toHaveLength(0);
       expect(movedToTransfer.transferCourses).toHaveLength(2);
+    });
+
+    it('findCourseInSchedule locates courses in transfer and terms', () => {
+      const foundTransfer = findCourseInSchedule(baseSchedule, 'AP-CALC');
+      expect(foundTransfer).not.toBeNull();
+      expect(foundTransfer.location.type).toBe('transfer');
+      expect(foundTransfer.locationLabel).toBe('Pre-College / Transfer Credits');
+
+      const foundTerm = findCourseInSchedule(baseSchedule, 'CS101');
+      expect(foundTerm).not.toBeNull();
+      expect(foundTerm.location.type).toBe('term');
+      expect(foundTerm.location.year).toBe(0);
+      expect(foundTerm.location.term).toBe(0);
+      expect(foundTerm.locationLabel).toBe('Year 1, Term 1');
+
+      expect(findCourseInSchedule(baseSchedule, 'NON-EXISTENT')).toBeNull();
+    });
+
+    it('findCourseInSchedule checks both home course codes and transfer courses with satisfiesCourse mappings', () => {
+      const scheduleWithEquivalencies = {
+        transferCourses: [
+          { code: 'AP-CALC', name: 'AP Calculus BC', credits: 4, satisfiesCourse: 'MATH101', isTransfer: true }
+        ],
+        years: [
+          [[{ code: 'HON-CS101', name: 'Honors Intro CS', credits: 3, satisfiesCourse: 'CS101' }], [], []],
+          [[], [], []],
+          [[], [], []],
+          [[], [], []]
+        ]
+      };
+
+      // By direct course code in transferCourses
+      const foundTransferDirect = findCourseInSchedule(scheduleWithEquivalencies, 'AP-CALC');
+      expect(foundTransferDirect).not.toBeNull();
+      expect(foundTransferDirect.course.code).toBe('AP-CALC');
+      expect(foundTransferDirect.location.type).toBe('transfer');
+      expect(foundTransferDirect.locationLabel).toBe('Pre-College / Transfer Credits');
+
+      // By satisfiesCourse equivalency in transferCourses
+      const foundTransferEquiv = findCourseInSchedule(scheduleWithEquivalencies, 'MATH101');
+      expect(foundTransferEquiv).not.toBeNull();
+      expect(foundTransferEquiv.course.code).toBe('AP-CALC');
+      expect(foundTransferEquiv.location.type).toBe('transfer');
+      expect(foundTransferEquiv.locationLabel).toBe('Pre-College / Transfer Credits');
+
+      // Case insensitive and whitespace tolerance
+      const foundTransferCase = findCourseInSchedule(scheduleWithEquivalencies, ' math101 ');
+      expect(foundTransferCase).not.toBeNull();
+      expect(foundTransferCase.course.code).toBe('AP-CALC');
+
+      // satisfiesCourse equivalency is strictly restricted to transferCourses, so HON-CS101 is not found via CS101
+      expect(findCourseInSchedule(scheduleWithEquivalencies, 'CS101')).toBeNull();
+
+      // Direct match in scheduled terms
+      const foundTermDirect = findCourseInSchedule(scheduleWithEquivalencies, 'HON-CS101');
+      expect(foundTermDirect).not.toBeNull();
+      expect(foundTermDirect.course.code).toBe('HON-CS101');
+      expect(foundTermDirect.location.type).toBe('term');
+      expect(foundTermDirect.location.year).toBe(0);
+      expect(foundTermDirect.location.term).toBe(0);
+      expect(foundTermDirect.locationLabel).toBe('Year 1, Term 1');
+
+      // Null when non-existent
+      expect(findCourseInSchedule(scheduleWithEquivalencies, 'UNKNOWN')).toBeNull();
+    });
+
+    describe('toggleCourseWaiver', () => {
+      const scheduleWithCourses = {
+        transferCourses: [{ code: 'AP-CALC', name: 'Calc', credits: 4, isTransfer: true }],
+        years: [
+          [[{ code: 'CS101', name: 'Intro CS', credits: 3 }, { code: 'MATH101', name: 'Calculus I', credits: 4 }], [], []],
+          [[], [], []],
+          [[], [], []],
+          [[], [], []]
+        ]
+      };
+
+      it('toggles isWaived on a target course located in transferCourses', () => {
+        const waived = toggleCourseWaiver(scheduleWithCourses, 'AP-CALC');
+        expect(waived.transferCourses[0].isWaived).toBe(true);
+
+        const unWaived = toggleCourseWaiver(waived, 'AP-CALC');
+        expect(unWaived.transferCourses[0].isWaived).toBe(false);
+      });
+
+      it('toggles isWaived on a target course located in an academic year/term', () => {
+        const waived = toggleCourseWaiver(scheduleWithCourses, 'CS101');
+        expect(waived.years[0][0][0].isWaived).toBe(true);
+        expect(waived.years[0][0][1].isWaived).toBeUndefined();
+
+        const unWaived = toggleCourseWaiver(waived, 'CS101');
+        expect(unWaived.years[0][0][0].isWaived).toBe(false);
+      });
+
+      it('matches course codes case-insensitively and with trimmed whitespace', () => {
+        const waivedTransfer = toggleCourseWaiver(scheduleWithCourses, '  ap-calc  ');
+        expect(waivedTransfer.transferCourses[0].isWaived).toBe(true);
+
+        const waivedTerm = toggleCourseWaiver(scheduleWithCourses, '  cs101 \n');
+        expect(waivedTerm.years[0][0][0].isWaived).toBe(true);
+      });
+
+      it('leaves other courses untouched and returns a new schedule object (immutability)', () => {
+        const frozenSchedule = Object.freeze({
+          transferCourses: Object.freeze([Object.freeze({ code: 'AP-CALC', name: 'Calc', credits: 4 })]),
+          years: Object.freeze([
+            Object.freeze([
+              Object.freeze([Object.freeze({ code: 'CS101', name: 'Intro CS', credits: 3 })]),
+              Object.freeze([]),
+              Object.freeze([])
+            ]),
+            Object.freeze([Object.freeze([]), Object.freeze([]), Object.freeze([])]),
+            Object.freeze([Object.freeze([]), Object.freeze([]), Object.freeze([])]),
+            Object.freeze([Object.freeze([]), Object.freeze([]), Object.freeze([])])
+          ])
+        });
+
+        const updated = toggleCourseWaiver(frozenSchedule, 'CS101');
+        expect(updated).not.toBe(frozenSchedule);
+        expect(updated.years).not.toBe(frozenSchedule.years);
+        expect(updated.years[0][0][0].isWaived).toBe(true);
+        expect(frozenSchedule.years[0][0][0].isWaived).toBeUndefined();
+        expect(updated.transferCourses[0]).toEqual(frozenSchedule.transferCourses[0]);
+      });
     });
   });
 });

@@ -1,3 +1,5 @@
+import RequirementFlag from './RequirementFlag';
+
 function CourseCard({ 
     course,
     code: propCode, 
@@ -7,6 +9,8 @@ function CourseCard({
     isTransfer: propIsTransfer, 
     institution: propInstitution, 
     satisfiesCourse: propSatisfiesCourse, 
+    validation: propValidation,
+    onInspectRequirement,
     onSelectCourse, 
     onClickCourse 
 }) {
@@ -17,20 +21,41 @@ function CourseCard({
     const isTransfer = course?.isTransfer ?? propIsTransfer;
     const institution = course?.institution ?? propInstitution;
     const satisfiesCourse = course?.satisfiesCourse ?? propSatisfiesCourse;
+    const validation = course?.validation ?? propValidation;
 
-    const courseObj = course || { name, code, credits, description, isTransfer, institution, satisfiesCourse };
+    const courseObj = course || { name, code, credits, description, isTransfer, institution, satisfiesCourse, validation };
+
+    let cardExtraClass = '';
+    if (validation?.hasFlag) {
+        if (validation.overallStatus === 'UNSATISFIED') {
+            cardExtraClass = ' has-unsatisfied-req';
+        } else if (validation.overallStatus === 'WAIVED') {
+            cardExtraClass = ' has-waived-req';
+        }
+    }
 
     return (
         <div 
-            className={`course ${onClickCourse ? 'clickable' : ''}`}
+            className={`course ${onClickCourse ? 'clickable' : ''}${cardExtraClass}`}
             onClick={onClickCourse ? () => onClickCourse(courseObj) : undefined}
         >
             <div className="courseHeader">
                 <h1 className="name">{name}</h1>
                 {isTransfer && <span className="transferBadge">Transfer</span>}
             </div>
+
             <h3 className="code">{code}</h3>
-            <p className="credits">Credits: {credits}</p>
+
+            <RequirementFlag 
+                validation={validation} 
+                course={courseObj} 
+                onInspect={onInspectRequirement} 
+            />
+
+            <p className="credits" title={`${credits} Credit${credits === 1 ? '' : 's'}`}>
+                <span className="credits-full">Credits: {credits}</span>
+                <span className="credits-compact">{credits} cr</span>
+            </p>
             {satisfiesCourse && <p className="satisfiesCourse"><strong>Satisfies:</strong> {satisfiesCourse}</p>}
             <p className="description">{description}</p>
             {/* Will only be there when its in available courses */}
@@ -49,4 +74,4 @@ function CourseCard({
     )
 }
 
-export default CourseCard
+export default CourseCard;

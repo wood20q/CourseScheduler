@@ -140,30 +140,100 @@ export function calculateTotalCredits(schedule) {
   return Math.round((transferTotal + yearsTotal) * 100) / 100;
 }
 
+export function createTermLocation(year, term) {
+  return {
+    type: 'term',
+    year: Number(year),
+    term: Number(term)
+  };
+}
+
+export function createTransferLocation() {
+  return {
+    type: 'transfer'
+  };
+}
+
 export function parseLocation(location) {
   if (!location || location === 'transfer') {
-    return { type: 'transfer' };
+    return createTransferLocation();
   }
   if (typeof location === 'object' && !Array.isArray(location)) {
     if (location.type === 'term') {
-      return { type: 'term', year: Number(location.year), term: Number(location.term) };
+      return createTermLocation(location.year, location.term);
     }
-    return { type: 'transfer' };
+    if ('year' in location && 'term' in location) {
+      return createTermLocation(location.year, location.term);
+    }
+    return createTransferLocation();
   }
   if (Array.isArray(location)) {
-    return { type: 'term', year: Number(location[0]), term: Number(location[1]) };
+    return createTermLocation(location[0], location[1]);
   }
   if (typeof location === 'string' && location.includes(',')) {
-    const [y, t] = location.split(',').map(Number);
-    return { type: 'term', year: y, term: t };
+    const [y, t] = location.split(',').map((s) => Number(s.trim()));
+    return createTermLocation(y, t);
   }
-  return { type: 'transfer' };
+  return createTransferLocation();
 }
 
 export function formatLocationKey(location) {
   const parsed = parseLocation(location);
   if (parsed.type === 'transfer') return 'transfer';
   return `${parsed.year},${parsed.term}`;
+}
+
+export function formatLocationLabel(location) {
+  const parsed = parseLocation(location);
+  if (parsed.type === 'transfer') {
+    return 'Pre-College / Transfer Credits';
+  }
+  return `Year ${parsed.year + 1}, Term ${parsed.term + 1}`;
+}
+
+function isValidTermCoordinates(yRaw, tRaw) {
+  if (
+    typeof yRaw === 'boolean' ||
+    typeof tRaw === 'boolean' ||
+    yRaw === null ||
+    tRaw === null ||
+    yRaw === '' ||
+    tRaw === ''
+  ) {
+    return false;
+  }
+  const y = Number(yRaw);
+  const t = Number(tRaw);
+  if (!Number.isInteger(y) || !Number.isInteger(t)) return false;
+  return y >= 0 && y <= 3 && t >= 0 && t <= 2;
+}
+
+export function isValidLocation(location) {
+  if (!location) return false;
+
+  if (location === 'transfer') return true;
+
+  if (typeof location === 'object') {
+    if (Array.isArray(location)) {
+      return location.length === 2 && isValidTermCoordinates(location[0], location[1]);
+    }
+
+    if (location.type === 'transfer') return true;
+
+    if (location.type === 'term' || ('year' in location && 'term' in location)) {
+      return isValidTermCoordinates(location.year, location.term);
+    }
+
+    return false;
+  }
+
+  if (typeof location === 'string' && location.includes(',')) {
+    const parts = location.split(',');
+    if (parts.length !== 2) return false;
+    return isValidTermCoordinates(parts[0].trim(), parts[1].trim());
+  }
+
+  return false;
 }
 
 export function isTransferLocation(location) {
@@ -212,28 +282,70 @@ export function addCourseToSchedule(schedule, course, location) {
   };
 }
 
-export function moveCourseInSchedule(schedule, code, targetLocation) {
-  const normalized = migrateSchedule(schedule);
-  const targetCode = code?.trim().toUpperCase();
+export function findCourseInSchedule(schedule, code) {
+  if (!schedule || !code) return null;
+  const targetCode = String(code).trim().toUpperCase();
 
-  let courseToMove = normalized.transferCourses.find(
-    (c) => c.code?.trim().toUpperCase() === targetCode
+  const transferCourse = (schedule.transferCourses || []).find(
+    (c) => String(c?.code || '').trim().toUpperCase() === targetCode
+  ) || (schedule.transferCourses || []).find(
+    (c) => c?.satisfiesCourse && String(c.satisfiesCourse).trim().toUpperCase() === targetCode
   );
+  if (transferCourse) {
+    return {
+      course: transferCourse,
+      location: { type: 'transfer' },
+      locationLabel: formatLocationLabel({ type: 'transfer' })
+    };
+  }
 
-  if (!courseToMove) {
-    for (const year of normalized.years) {
-      for (const term of year) {
-        const found = term.find((c) => c.code?.trim().toUpperCase() === targetCode);
-        if (found) {
-          courseToMove = found;
-          break;
-        }
+  const years = schedule.years || [];
+  for (let y = 0; y < years.length; y++) {
+    const terms = years[y] || [];
+    for (let t = 0; t < terms.length; t++) {
+      const course = terms[t].find(
+        (c) => String(c?.code || '').trim().toUpperCase() === targetCode
+      );
+      if (course) {
+        return {
+          course,
+          location: { type: 'term', year: y, term: t },
+          locationLabel: formatLocationLabel({ type: 'term', year: y, term: t })
+        };
       }
-      if (courseToMove) break;
     }
   }
 
-  if (!courseToMove) return normalized;
+  return null;
+}
 
-  return addCourseToSchedule(normalized, courseToMove, targetLocation);
+export function moveCourseInSchedule(schedule, code, targetLocation) {
+  const normalized = migrateSchedule(schedule);
+  const found = findCourseInSchedule(normalized, code);
+  if (!found) return normalized;
+
+  return addCourseToSchedule(normalized, found.course, targetLocation);
+}
+
+export function toggleCourseWaiver(schedule, courseCode) {
+  const normalized = migrateSchedule(schedule);
+  if (!courseCode) return normalized;
+  const cleanCode = String(courseCode).trim().toUpperCase();
+
+  return {
+    transferCourses: (normalized.transferCourses || []).map((c) =>
+      String(c?.code || '').trim().toUpperCase() === cleanCode
+        ? { ...c, isWaived: !c.isWaived }
+        : c
+    ),
+    years: (normalized.years || []).map((year) =>
+      year.map((term) =>
+        term.map((c) =>
+          String(c?.code || '').trim().toUpperCase() === cleanCode
+            ? { ...c, isWaived: !c.isWaived }
+            : c
+        )
+      )
+    )
+  };
 }
