@@ -327,6 +327,47 @@ export function moveCourseInSchedule(schedule, code, targetLocation) {
   return addCourseToSchedule(normalized, found.course, targetLocation);
 }
 
+export const SNAPSHOT_SCHEMA_VERSION = 1;
+
+export function normalizeStudentName(studentName) {
+  return typeof studentName === 'string' ? studentName.trim() : '';
+}
+
+/**
+ * Create a portable Schedule Snapshot envelope with metadata and student attribution.
+ */
+export function createScheduleSnapshot(schedule, studentName = '') {
+  const normalized = migrateSchedule(schedule);
+  const cleanName = normalizeStudentName(studentName);
+
+  return {
+    schemaVersion: SNAPSHOT_SCHEMA_VERSION,
+    exportedAt: new Date().toISOString(),
+    studentName: cleanName || 'Student',
+    transferCourses: normalized.transferCourses,
+    years: normalized.years
+  };
+}
+
+export function formatSnapshotOwner(studentName) {
+  return normalizeStudentName(studentName) || 'Shared Schedule';
+}
+
+/**
+ * Parse a Schedule Snapshot (or legacy schedule payload) into normalized schedule + metadata.
+ */
+export function parseScheduleSnapshot(data) {
+  const isObject = data && typeof data === 'object' && !Array.isArray(data);
+  const rawName = isObject ? normalizeStudentName(data.studentName) : '';
+
+  return {
+    schedule: migrateSchedule(data),
+    studentName: rawName || null,
+    schemaVersion: isObject && typeof data.schemaVersion === 'number' ? data.schemaVersion : null,
+    exportedAt: isObject && typeof data.exportedAt === 'string' ? data.exportedAt : null
+  };
+}
+
 export function toggleCourseWaiver(schedule, courseCode) {
   const normalized = migrateSchedule(schedule);
   if (!courseCode) return normalized;

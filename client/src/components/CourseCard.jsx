@@ -12,7 +12,8 @@ function CourseCard({
     validation: propValidation,
     onInspectRequirement,
     onSelectCourse, 
-    onClickCourse 
+    onClickCourse,
+    isReadOnly = false
 }) {
     const code = course?.code ?? propCode;
     const name = course?.name ?? propName;
@@ -62,6 +63,7 @@ function CourseCard({
             {onSelectCourse && (
                 <button 
                     className="addCourse" 
+                    disabled={isReadOnly}
                     onClick={(e) => {
                         e.stopPropagation();
                         onSelectCourse(courseObj);

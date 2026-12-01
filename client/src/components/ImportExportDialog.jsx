@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { validateSchedule, migrateSchedule } from "../utils/scheduleMigration";
+import {
+    validateSchedule,
+    createScheduleSnapshot,
+    parseScheduleSnapshot,
+    formatSnapshotOwner
+} from "../utils/scheduleMigration";
 
 function getCoursesCount(sched) {
     if (!sched) return 0;
@@ -7,18 +12,27 @@ function getCoursesCount(sched) {
     return (sched.transferCourses || []).length + (sched.years || []).flat(2).length;
 }
 
-function ImportExportDialog({ schedule, studentName = "Student", onClose, onImportSchedule, onResetSchedule }) {
-    const [pendingSchedule, setPendingSchedule] = useState(null);
+function ImportExportDialog({
+    snapshot,
+    isReadOnly = false,
+    onClose,
+    onImportSchedule,
+    onViewReadOnly,
+    onResetSchedule
+}) {
+    const schedule = snapshot?.schedule;
+    const studentName = snapshot?.studentName ?? "Student";
+    const [pendingSnapshot, setPendingSnapshot] = useState(null);
     const [selectedFileName, setSelectedFileName] = useState('');
     const [error, setError] = useState(null);
     const [isConfirmingReset, setIsConfirmingReset] = useState(false);
 
     const currentCourseCount = getCoursesCount(schedule);
-    const newCourseCount = pendingSchedule ? getCoursesCount(pendingSchedule) : 0;
+    const newCourseCount = pendingSnapshot ? getCoursesCount(pendingSnapshot.schedule) : 0;
 
     const handleExport = () => {
-        const normalized = migrateSchedule(schedule);
-        const jsonString = JSON.stringify(normalized, null, 2);
+        const snapshot = createScheduleSnapshot(schedule, studentName);
+        const jsonString = JSON.stringify(snapshot, null, 2);
         const blob = new Blob([jsonString], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
@@ -47,20 +61,20 @@ function ImportExportDialog({ schedule, studentName = "Student", onClose, onImpo
                 const validationError = validateSchedule(parsed);
                 if (validationError) {
                     setError(validationError);
-                    setPendingSchedule(null);
+                    setPendingSnapshot(null);
                 } else {
-                    setPendingSchedule(parsed);
+                    setPendingSnapshot(parseScheduleSnapshot(parsed));
                     setError(null);
                 }
             } catch {
                 setError("Failed to parse JSON file. Please ensure it is a valid .json file.");
-                setPendingSchedule(null);
+                setPendingSnapshot(null);
             }
         };
 
         reader.onerror = () => {
             setError("Could not read the selected file.");
-            setPendingSchedule(null);
+            setPendingSnapshot(null);
         };
 
         reader.readAsText(file);
@@ -68,14 +82,20 @@ function ImportExportDialog({ schedule, studentName = "Student", onClose, onImpo
         e.target.value = '';
     };
 
+    const handleViewReadOnly = () => {
+        if (!pendingSnapshot) return;
+        onViewReadOnly(pendingSnapshot);
+        onClose();
+    };
+
     const handleConfirmImport = () => {
-        if (!pendingSchedule) return;
-        onImportSchedule(migrateSchedule(pendingSchedule));
+        if (!pendingSnapshot) return;
+        onImportSchedule(pendingSnapshot);
         onClose();
     };
 
     const handleCancelImport = () => {
-        setPendingSchedule(null);
+        setPendingSnapshot(null);
         setSelectedFileName('');
         setError(null);
     };
@@ -135,18 +155,25 @@ function ImportExportDialog({ schedule, studentName = "Student", onClose, onImpo
                         </div>
                     )}
 
-                    {pendingSchedule && (
+                    {pendingSnapshot && (
                         <div className="importWarningBox">
                             <p className="importWarningText">
-                                <strong>Warning:</strong> Importing this file will replace your current schedule ({currentCourseCount} courses) with the new schedule ({newCourseCount} courses).
+                                <strong>Schedule Snapshot:</strong> {formatSnapshotOwner(pendingSnapshot.studentName)} ({newCourseCount} {newCourseCount === 1 ? 'course' : 'courses'}). View it read-only without affecting your saved schedule ({currentCourseCount} {currentCourseCount === 1 ? 'course' : 'courses'}), or import it to replace your active schedule.
                             </p>
                             <div className="importWarningButtons">
+                                <button
+                                    type="button"
+                                    className="btn-submit"
+                                    onClick={handleViewReadOnly}
+                                >
+                                    View Read-Only
+                                </button>
                                 <button
                                     type="button"
                                     className="btn-confirm-import"
                                     onClick={handleConfirmImport}
                                 >
-                                    Yes, Replace Schedule
+                                    Import as My Schedule
                                 </button>
                                 <button
                                     type="button"
@@ -173,14 +200,18 @@ function ImportExportDialog({ schedule, studentName = "Student", onClose, onImpo
                         <button
                             type="button"
                             className="btn-danger"
-                            disabled={currentCourseCount === 0}
+                            disabled={isReadOnly || currentCourseCount === 0}
                             onClick={() => {
-                                setPendingSchedule(null);
+                                setPendingSnapshot(null);
                                 setError(null);
                                 setIsConfirmingReset(true);
                             }}
                         >
-                            {currentCourseCount === 0 ? "Schedule Is Already Empty" : "Clear Entire Schedule"}
+                            {isReadOnly
+                                ? "Disabled in Read-Only Mode"
+                                : currentCourseCount === 0
+                                    ? "Schedule Is Already Empty"
+                                    : "Clear Entire Schedule"}
                         </button>
                     ) : (
                         <div className="deleteConfirmBox">

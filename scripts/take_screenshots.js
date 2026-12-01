@@ -181,7 +181,7 @@ async function run() {
       ],
       [
         [
-          { code: "CS350", name: "Software Engineering", credits: 1, description: "Methodologies for software design, testing, agile development, and team project management." }
+          { code: "CS350", name: "Software Engineering", credits: 1, description: "Methodologies for software design, testing, agile development, and team project management.", isWaived: true }
         ],
         [],
         []
@@ -347,6 +347,98 @@ async function run() {
   });
   await sleep(600);
   await capture('06-import-export-dialog.png');
+
+  // Close Import/Export dialog
+  await sendSession('Runtime.evaluate', {
+    expression: `(() => {
+      const closeBtn = document.querySelector('.dialogOverlay .btn-close');
+      if (closeBtn) closeBtn.click();
+    })()`
+  });
+  await sleep(400);
+
+  // 7. Requirement Audit & Waiver Modal (open a waived/unsatisfied requirement pill if present, or seed an out-of-order course)
+  await sendSession('Runtime.evaluate', {
+    expression: `(() => {
+      const data = JSON.parse(localStorage.getItem('course_scheduler_data') || '{}');
+      if (data.years && data.years[0] && data.years[0][0]) {
+        data.years[0][0].push({
+          code: 'CS350',
+          name: 'Software Engineering',
+          credits: 1,
+          description: 'Methodologies for software design, testing, agile development, and team project management.',
+          isWaived: true
+        });
+        data.years[2][0] = [];
+        localStorage.setItem('course_scheduler_data', JSON.stringify(data));
+      }
+    })()`
+  });
+  await sendSession('Page.reload');
+  await sleep(1200);
+
+  await sendSession('Runtime.evaluate', {
+    expression: `(() => {
+      const pill = document.querySelector('.req-badge-pill');
+      if (pill) pill.click();
+    })()`
+  });
+  await sleep(600);
+  await capture('07-requirement-waiver.png');
+
+  // Close Requirement Audit modal
+  await sendSession('Runtime.evaluate', {
+    expression: `(() => {
+      const closeBtn = document.querySelector('.dialogOverlay .btn-close');
+      if (closeBtn) closeBtn.click();
+    })()`
+  });
+  await sleep(400);
+
+  // 8. Schedule Snapshot Read-Only Sharing Mode
+  await sendSession('Runtime.evaluate', {
+    expression: `(() => {
+      const ioBtn = document.querySelector('.btn-schedule-io');
+      if (ioBtn) ioBtn.click();
+    })()`
+  });
+  await sleep(400);
+
+  await sendSession('Runtime.evaluate', {
+    expression: `(() => {
+      const input = document.getElementById('scheduleFileInput');
+      if (!input) return;
+      const snapshot = {
+        schemaVersion: 1,
+        exportedAt: '2026-11-30T20:00:00.000Z',
+        studentName: 'Jordan Lee',
+        transferCourses: [
+          { code: 'AP-CALC', name: 'AP Calculus BC', credits: 1, isTransfer: true, satisfiesCourse: 'MATH101' }
+        ],
+        years: [
+          [[{ code: 'CS120', name: 'Intro to Python', credits: 1 }], [{ code: 'CS220', name: 'Data Structures and Algorithms', credits: 1 }], []],
+          [[{ code: 'CS240', name: 'Cybersecurity Fundamentals', credits: 1 }], [{ code: 'CS350', name: 'Software Engineering', credits: 1 }], []],
+          [[], [], []],
+          [[], [], []]
+        ]
+      };
+      const dt = new DataTransfer();
+      dt.items.add(new File([JSON.stringify(snapshot)], 'Jordan_Lee_Schedule.json', { type: 'application/json' }));
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`
+  });
+  await sleep(600);
+
+  await sendSession('Runtime.evaluate', {
+    expression: `(() => {
+      const btns = Array.from(document.querySelectorAll('.importWarningButtons button'));
+      const viewBtn = btns.find(b => /view read-only/i.test(b.textContent || ''));
+      if (viewBtn) viewBtn.click();
+    })()`
+  });
+  await sleep(600);
+  await capture('08-readonly-sharing.png');
 
   // Cleanup
   ws.close();
