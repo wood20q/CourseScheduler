@@ -20,14 +20,10 @@ import {
   addCourseToSchedule,
   removeCourseFromSchedule,
   moveCourseInSchedule,
-  toggleCourseWaiver,
-  formatSnapshotOwner,
-  normalizeStudentName
+  toggleCourseWaiver
 } from './utils/scheduleMigration'
 import { validateSchedule } from './utils/requirementEngine'
-
-const DEFAULT_STUDENT_NAME = "Chad Quick"
-const STUDENT_NAME_STORAGE_KEY = "course_scheduler_student_name"
+import { useScheduleSharing } from './hooks/useScheduleSharing'
 
 export const FALLBACK_CATALOG = [
   { id: 1, name: "Intro to Python", code: "CS120", credits: 1, description: "Intro to structured and object-oriented programming...", prerequisites: [], corequisites: [] },
@@ -51,15 +47,6 @@ function App() {
     return createEmptySchedule()
   })
 
-  const [studentName, setStudentName] = useState(() => {
-    try {
-      const savedName = localStorage.getItem(STUDENT_NAME_STORAGE_KEY)
-      return savedName !== null ? savedName : DEFAULT_STUDENT_NAME
-    } catch {
-      return DEFAULT_STUDENT_NAME
-    }
-  })
-
   const [availCourses, setAvailCourses] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [fetchError, setFetchError] = useState(null)
@@ -69,13 +56,18 @@ function App() {
   const [inspectedRequirement, setInspectedRequirement] = useState(null)
   const [isIODialogOpen, setIsIODialogOpen] = useState(false)
   const [isAddTransferOpen, setIsAddTransferOpen] = useState(false)
-  const [readOnlySnapshot, setReadOnlySnapshot] = useState(null)
 
-  const isReadOnly = Boolean(readOnlySnapshot)
-  const displayedSchedule = readOnlySnapshot ? readOnlySnapshot.schedule : schedule
-  const displayedStudentName = readOnlySnapshot
-    ? formatSnapshotOwner(readOnlySnapshot.studentName)
-    : studentName
+  const {
+    setStudentName,
+    setReadOnlySnapshot,
+    isReadOnly,
+    displayedSchedule,
+    displayedStudentName,
+    exportStudentName,
+    whenEditable,
+    handleImportSnapshot,
+    handleAdoptReadOnlySnapshot
+  } = useScheduleSharing(schedule, setSchedule)
 
   useEffect(() => {
     try {
@@ -84,14 +76,6 @@ function App() {
       console.error("Failed to save schedule to localStorage:", e)
     }
   }, [schedule])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STUDENT_NAME_STORAGE_KEY, studentName)
-    } catch (e) {
-      console.error("Failed to save studentName to localStorage:", e)
-    }
-  }, [studentName])
 
   const loadCourses = () => {
     setIsLoading(true)
@@ -135,10 +119,8 @@ function App() {
     return validateSchedule(displayedSchedule, catalogWithRules)
   }, [displayedSchedule, catalogWithRules])
 
-  const whenEditable = (fn) => (...args) => {
-    if (isReadOnly) return
-    return fn(...args)
-  }
+  const openAddCourseDialog = whenEditable(setSelectedCourse)
+  const openAddTransferDialog = whenEditable(() => setIsAddTransferOpen(true))
 
   const handleAddCourse = whenEditable(async (termList, course) => {
     try {
@@ -209,20 +191,6 @@ function App() {
   const handleAddTransferCourse = whenEditable((targetLocation, newCourse) => {
     setSchedule((prev) => addCourseToSchedule(prev, newCourse, targetLocation))
   })
-
-  const handleImportSnapshot = (snapshot) => {
-    if (!snapshot) return
-    setSchedule(migrateSchedule(snapshot.schedule))
-    const cleanName = normalizeStudentName(snapshot.studentName)
-    if (cleanName) {
-      setStudentName(cleanName)
-    }
-    setReadOnlySnapshot(null)
-  }
-
-  const handleAdoptReadOnlySnapshot = () => {
-    handleImportSnapshot(readOnlySnapshot)
-  }
 
   const allScheduledCourses = (displayedSchedule.transferCourses || []).concat((displayedSchedule.years || []).flat(2))
 
@@ -309,8 +277,8 @@ function App() {
             </div>
           ) : (
             <AvailableCourses 
-              onSelectCourse={(course) => !isReadOnly && setSelectedCourse(course)} 
-              onOpenAddTransferCourse={() => !isReadOnly && setIsAddTransferOpen(true)}
+              onSelectCourse={openAddCourseDialog} 
+              onOpenAddTransferCourse={openAddTransferDialog}
               courseList={catalogWithRules} 
               schedule={allScheduledCourses}
               isReadOnly={isReadOnly}
@@ -320,7 +288,7 @@ function App() {
         <div className="scheduleWrapper">
           <TransferCreditsSection 
             transferCourses={displayedSchedule.transferCourses || []} 
-            onAddClick={() => !isReadOnly && setIsAddTransferOpen(true)}
+            onAddClick={openAddTransferDialog}
             onCourseClick={(course, location) => setManagedCourse({ ...course, currentTerm: location })}
             isReadOnly={isReadOnly}
           />
@@ -370,7 +338,7 @@ function App() {
         <ImportExportDialog
           snapshot={{
             schedule: displayedSchedule,
-            studentName: readOnlySnapshot ? readOnlySnapshot.studentName : studentName
+            studentName: exportStudentName
           }}
           isReadOnly={isReadOnly}
           onClose={() => setIsIODialogOpen(false)}
