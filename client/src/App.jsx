@@ -21,7 +21,8 @@ import {
   removeCourseFromSchedule,
   moveCourseInSchedule,
   toggleCourseWaiver,
-  formatSnapshotOwner
+  formatSnapshotOwner,
+  normalizeStudentName
 } from './utils/scheduleMigration'
 import { validateSchedule } from './utils/requirementEngine'
 
@@ -212,8 +213,9 @@ function App() {
   const handleImportSnapshot = (snapshot) => {
     if (!snapshot) return
     setSchedule(migrateSchedule(snapshot.schedule))
-    if (typeof snapshot.studentName === 'string' && snapshot.studentName.trim()) {
-      setStudentName(snapshot.studentName.trim())
+    const cleanName = normalizeStudentName(snapshot.studentName)
+    if (cleanName) {
+      setStudentName(cleanName)
     }
     setReadOnlySnapshot(null)
   }
@@ -366,16 +368,14 @@ function App() {
       )}
       {isIODialogOpen && (
         <ImportExportDialog
-          snapshot={{ schedule: displayedSchedule, studentName: displayedStudentName }}
+          snapshot={{
+            schedule: displayedSchedule,
+            studentName: readOnlySnapshot ? readOnlySnapshot.studentName : studentName
+          }}
           isReadOnly={isReadOnly}
           onClose={() => setIsIODialogOpen(false)}
           onImportSchedule={handleImportSnapshot}
-          onViewReadOnly={(snapshot) =>
-            setReadOnlySnapshot({
-              schedule: snapshot.schedule,
-              studentName: snapshot.studentName
-            })
-          }
+          onViewReadOnly={setReadOnlySnapshot}
           onResetSchedule={handleResetSchedule}
         />
       )}

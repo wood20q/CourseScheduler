@@ -329,12 +329,16 @@ export function moveCourseInSchedule(schedule, code, targetLocation) {
 
 export const SNAPSHOT_SCHEMA_VERSION = 1;
 
+export function normalizeStudentName(studentName) {
+  return typeof studentName === 'string' ? studentName.trim() : '';
+}
+
 /**
  * Create a portable Schedule Snapshot envelope with metadata and student attribution.
  */
 export function createScheduleSnapshot(schedule, studentName = '') {
   const normalized = migrateSchedule(schedule);
-  const cleanName = typeof studentName === 'string' ? studentName.trim() : '';
+  const cleanName = normalizeStudentName(studentName);
 
   return {
     schemaVersion: SNAPSHOT_SCHEMA_VERSION,
@@ -345,16 +349,16 @@ export function createScheduleSnapshot(schedule, studentName = '') {
   };
 }
 
+export function formatSnapshotOwner(studentName) {
+  return normalizeStudentName(studentName) || 'Shared Schedule';
+}
+
 /**
  * Parse a Schedule Snapshot (or legacy schedule payload) into normalized schedule + metadata.
  */
-export function formatSnapshotOwner(studentName) {
-  return (typeof studentName === 'string' && studentName.trim()) || 'Shared Schedule';
-}
-
 export function parseScheduleSnapshot(data) {
   const isObject = data && typeof data === 'object' && !Array.isArray(data);
-  const rawName = isObject && typeof data.studentName === 'string' ? data.studentName.trim() : '';
+  const rawName = isObject ? normalizeStudentName(data.studentName) : '';
 
   return {
     schedule: migrateSchedule(data),
