@@ -142,6 +142,47 @@ function ManageCourseDialog({
         onClose();
     };
 
+    const handleSaveEdit = (e) => {
+        e.preventDefault();
+        const trimmedName = editName.trim();
+        const numCredits = Number(editCredits);
+
+        if (!trimmedName) {
+            setEditError("Title cannot be empty.");
+            return;
+        }
+        if (isNaN(numCredits) || numCredits <= 0) {
+            setEditError("Credits must be a positive number.");
+            return;
+        }
+
+        const rawSatisfies = editSatisfies.trim().toUpperCase();
+        const effectiveSatisfies = (!rawSatisfies || rawSatisfies === "NONE" || rawSatisfies.startsWith("NONE /") || rawSatisfies.startsWith("NONE/"))
+            ? null
+            : rawSatisfies;
+
+        if (onUpdate) {
+            onUpdate({
+                ...course,
+                name: trimmedName,
+                credits: numCredits,
+                institution: editInstitution.trim(),
+                satisfiesCourse: effectiveSatisfies,
+                description: editDescription.trim()
+            });
+        }
+        setIsEditing(false);
+        onClose();
+    };
+
+    const formatCurrentLocation = () => {
+        const parsed = parseLocation(course?.currentTerm);
+        if (parsed.type === "transfer") {
+            return "Pre-College / Transfer Credits";
+        }
+        return `Year ${parsed.year + 1}, Term ${parsed.term + 1}`;
+    };
+
     return (
         <div className="dialogOverlay" onClick={onClose} role="dialog" aria-modal="true">
             <div className="dialogWrapper" onClick={(e) => e.stopPropagation()}>
