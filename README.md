@@ -44,9 +44,23 @@ Click any course card on your board to inspect full course details, move courses
 ---
 
 ### 6. Degree Plan Backups, Import & Reset
-Open the **Import / Export** dialog to download a personalized JSON backup of your entire degree plan, restore previous plans with automatic backward compatibility for legacy 4x3 array exports, or reset your planner to empty.
+Open the **Import / Export** dialog to download a personalized **Schedule Snapshot** (`.json` with student attribution and metadata), preview a shared snapshot in **Read-Only Mode** or adopt it into your workspace, or reset your planner to empty.
 
 ![Import / Export Dialog](docs/screenshots/06-import-export-dialog.png)
+
+---
+
+### 7. Prerequisite & Corequisite Validation with Requirement Waivers
+Courses are evaluated in real time against prerequisite and corequisite rules. Out-of-sequence courses display an **Unsatisfied Requirement Flag**—click it to open the **Requirement Audit** modal, inspect missing requirements, and apply or revoke an advisor **Requirement Waiver**.
+
+![Requirement Audit and Waiver](docs/screenshots/07-requirement-waiver.png)
+
+---
+
+### 8. Schedule Snapshot Sharing & Read-Only Mode
+Open a classmate's or advisee's **Schedule Snapshot** (`.json`) via **View Read-Only** to inspect their complete plan—including their **Student Name**, **Transfer Credits Section**, and **Unsatisfied Requirement Flag**s—without touching your own saved `localStorage` schedule. Adopt a copy anytime with **Import as My Schedule**, or return to your own plan with **Exit Read-Only**.
+
+![Read-Only Schedule Sharing](docs/screenshots/08-readonly-sharing.png)
 
 ---
 
@@ -60,7 +74,10 @@ Open the **Import / Export** dialog to download a personalized JSON backup of yo
 - **Available Courses Catalog:** Backed by an SQLite database with instant live search and dynamic articulation filtering.
 - **Complete Course Lifecycle Management:** Add, inspect, edit inline, move across any term or pre-college section, and remove courses with confirmation prompts.
 - **Pure Client-Side Persistence:** Degree plans automatically persist in browser `localStorage`, ensuring progress is private and never lost across reloads.
-- **Backward-Compatible JSON Import / Export:** Download timestamped backups (e.g., `Student_Schedule_YYYY-MM-DD.json`) with an automatic decoder that seamlessly upgrades legacy 4x3 array exports to the modern schema.
+- **Prerequisite & Corequisite Validation:** Real-time DNF requirement evaluation across pre-college transfer credits and 12 academic terms, surfacing **Unsatisfied Requirement Flag**s on out-of-sequence courses.
+- **Advisor Requirement Waivers:** Inspect missing prerequisites or corequisites in the **Requirement Audit** modal and apply or revoke explicit **Requirement Waiver**s.
+- **Schedule Snapshot Sharing & Read-Only Mode:** Edit your **Student Name** in the top bar, export portable `.json` **Schedule Snapshot**s (`schemaVersion`, `exportedAt`, `studentName`, and full schedule), and open shared snapshots in non-destructive **Read-Only Mode** without overwriting your saved `localStorage` plan.
+- **Backward-Compatible JSON Import / Export:** Automatically upgrades legacy 4x3 array exports and legacy snapshots missing `studentName`.
 - **Catppuccin Mocha Dark Theme:** Elegant dark palette with rounded schedule corners, clear typography, and focused modal dialogs.
 - **Vercel Multi-Service Ready:** Configured with `vercel.json` to deploy both Vite frontend and Express backend as a unified project.
 
@@ -93,13 +110,18 @@ Open the **Import / Export** dialog to download a personalized JSON backup of yo
 2. Under **Export Schedule**, click **Download Schedule (.json)**.
 3. A clean JSON backup containing both your transfer credits and 4-year schedule will download to your computer.
 
-### 5. Importing a Saved Plan
-1. Open the **Import / Export** dialog.
-2. Under **Import Schedule**, click **Choose Schedule File (.json)** and select your backup file (both new object schemas and legacy 4x3 array files are automatically validated and decoded).
-3. Review the confirmation prompt showing the course count comparison.
-4. Click **Yes, Replace Schedule** to load the schedule.
+### 5. Sharing, Viewing Read-Only, and Importing a Schedule Snapshot
+1. Edit your **Student Name** directly in the top navigation bar (saved automatically to `localStorage` and embedded in exported **Schedule Snapshot**s).
+2. Open the **Import / Export** dialog and under **Import Schedule**, click **Choose Schedule File (.json)** to select a snapshot (both new snapshot envelopes and legacy files are automatically validated and decoded).
+3. Click **View Read-Only** to inspect the shared plan in memory without modifying your saved schedule—course details and **Unsatisfied Requirement Flag**s remain inspectable while all edits are disabled.
+4. Click **Exit Read-Only** to return to your own schedule, or click **Import as My Schedule** (from either the dialog or the read-only banner) to adopt the snapshot into your workspace.
 
-### 6. Resetting the Schedule
+### 6. Auditing & Waiving Course Requirements
+1. Out-of-sequence courses display an **Unsatisfied Requirement Flag** badge on their card.
+2. Click the badge to open the **Requirement Audit** modal and inspect missing prerequisites or corequisites.
+3. Click **Waive Requirements for this Course** (or **Revoke Requirement Waiver**) to grant or remove an advisor **Requirement Waiver**.
+
+### 7. Resetting the Schedule
 1. Open the **Import / Export** dialog.
 2. Under **Reset Schedule**, click **Clear Entire Schedule**.
 3. Confirm with **Yes, Clear Schedule** to reset both transfer credits and all academic terms to an empty state.
@@ -119,11 +141,14 @@ CourseScheduler/
 │   │   │   ├── CourseCard.jsx
 │   │   │   ├── ImportExportDialog.jsx
 │   │   │   ├── ManageCourseDialog.jsx
+│   │   │   ├── RequirementFlag.jsx
+│   │   │   ├── RequirementInspectorModal.jsx
 │   │   │   ├── Term.jsx
 │   │   │   ├── TransferCreditsSection.jsx
 │   │   │   └── Year.jsx
+│   │   ├── hooks/              # useScheduleSharing.js (student name & read-only snapshot state)
 │   │   ├── services/           # scheduleApi.js (API client)
-│   │   ├── utils/              # scheduleMigration.js (schema decoder, locations & credits)
+│   │   ├── utils/              # scheduleMigration.js & requirementEngine.js
 │   │   ├── __tests__/          # Frontend test suite (Vitest + React Testing Library)
 │   │   ├── App.jsx             # Root application component & state management
 │   │   ├── index.css           # Catppuccin Mocha styling
@@ -199,7 +224,7 @@ Open your browser at `http://localhost:5173`. Any API calls to `/api` are automa
 cd client
 npm test
 ```
-Runs 36 comprehensive tests across 5 test suites covering schedule migration, transfer course addition, course equivalency articulation, dynamic catalog filtering, inline editing, moving, deletion, and fractional credit handling.
+Runs 108 tests across 12 test suites covering schedule migration, Schedule Snapshot sharing and Read-Only Mode, prerequisite/corequisite validation, requirement waivers, transfer courses, course equivalency articulation, dynamic catalog filtering, inline editing, moving, deletion, and fractional credit handling.
 
 ### Backend Tests (Jest & Supertest)
 ```bash
