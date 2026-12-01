@@ -24,7 +24,8 @@ import {
 } from './utils/scheduleMigration'
 import { validateSchedule } from './utils/requirementEngine'
 
-const studentName = "Chad Quick"
+const DEFAULT_STUDENT_NAME = "Chad Quick"
+const STUDENT_NAME_STORAGE_KEY = "course_scheduler_student_name"
 
 export const FALLBACK_CATALOG = [
   { id: 1, name: "Intro to Python", code: "CS120", credits: 1, description: "Intro to structured and object-oriented programming...", prerequisites: [], corequisites: [] },
@@ -48,6 +49,15 @@ function App() {
     return createEmptySchedule()
   })
 
+  const [studentName, setStudentName] = useState(() => {
+    try {
+      const savedName = localStorage.getItem(STUDENT_NAME_STORAGE_KEY)
+      return savedName !== null ? savedName : DEFAULT_STUDENT_NAME
+    } catch {
+      return DEFAULT_STUDENT_NAME
+    }
+  })
+
   const [availCourses, setAvailCourses] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [fetchError, setFetchError] = useState(null)
@@ -57,6 +67,13 @@ function App() {
   const [inspectedRequirement, setInspectedRequirement] = useState(null)
   const [isIODialogOpen, setIsIODialogOpen] = useState(false)
   const [isAddTransferOpen, setIsAddTransferOpen] = useState(false)
+  const [readOnlySnapshot, setReadOnlySnapshot] = useState(null)
+
+  const isReadOnly = Boolean(readOnlySnapshot)
+  const displayedSchedule = readOnlySnapshot ? readOnlySnapshot.schedule : schedule
+  const displayedStudentName = readOnlySnapshot
+    ? (readOnlySnapshot.studentName || 'Shared Schedule')
+    : studentName
 
   useEffect(() => {
     try {
@@ -65,6 +82,14 @@ function App() {
       console.error("Failed to save schedule to localStorage:", e)
     }
   }, [schedule])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STUDENT_NAME_STORAGE_KEY, studentName)
+    } catch (e) {
+      console.error("Failed to save studentName to localStorage:", e)
+    }
+  }, [studentName])
 
   const loadCourses = () => {
     setIsLoading(true)
@@ -105,10 +130,11 @@ function App() {
 
   // Real-time schedule validation
   const validationResult = useMemo(() => {
-    return validateSchedule(schedule, catalogWithRules)
-  }, [schedule, catalogWithRules])
+    return validateSchedule(displayedSchedule, catalogWithRules)
+  }, [displayedSchedule, catalogWithRules])
 
   const handleAddCourse = async (termList, course) => {
+    if (isReadOnly) return
     try {
       const updatedSchedule = await apiAddCourse(termList, course, schedule)
       setSchedule(updatedSchedule)
@@ -118,6 +144,7 @@ function App() {
   }
 
   const handleRemoveCourse = async (code) => {
+    if (isReadOnly) return
     setSchedule((prev) => removeCourseFromSchedule(prev, code))
     setManagedCourse(null)
     try {
@@ -128,6 +155,7 @@ function App() {
   }
 
   const handleMoveCourse = async (targetLocation, code) => {
+    if (isReadOnly) return
     setSchedule((prev) => moveCourseInSchedule(prev, code, targetLocation))
     setManagedCourse(null)
     try {
@@ -138,6 +166,7 @@ function App() {
   }
 
   const handleUpdateCourse = (updatedCourse) => {
+    if (isReadOnly) return
     const cleanCode = updatedCourse.code.toLowerCase().trim()
     setSchedule((prev) => ({
       transferCourses: (prev.transferCourses || []).map((c) =>
@@ -155,6 +184,7 @@ function App() {
   }
 
   const handleToggleWaiver = (courseCode) => {
+    if (isReadOnly) return
     const cleanCode = String(courseCode || '').trim().toUpperCase()
     setSchedule((prev) => toggleCourseWaiver(prev, courseCode))
     setManagedCourse((prev) => {
@@ -171,18 +201,33 @@ function App() {
   }
 
   const handleResetSchedule = () => {
+    if (isReadOnly) return
     setSchedule(createEmptySchedule())
   }
 
   const handleAddTransferCourse = (targetLocation, newCourse) => {
+    if (isReadOnly) return
     setSchedule((prev) => addCourseToSchedule(prev, newCourse, targetLocation))
   }
 
-  const allScheduledCourses = (schedule.transferCourses || []).concat((schedule.years || []).flat(2))
+  const handleImportSnapshot = (newSchedule, importedName = null) => {
+    setSchedule(migrateSchedule(newSchedule))
+    if (typeof importedName === 'string' && importedName.trim()) {
+      setStudentName(importedName.trim())
+    }
+    setReadOnlySnapshot(null)
+  }
+
+  const handleAdoptReadOnlySnapshot = () => {
+    if (!readOnlySnapshot) return
+    handleImportSnapshot(readOnlySnapshot.schedule, readOnlySnapshot.studentName)
+  }
+
+  const allScheduledCourses = (displayedSchedule.transferCourses || []).concat((displayedSchedule.years || []).flat(2))
 
   // Enriched schedule for rendering with diagnostics
   const enrichedYears = useMemo(() => {
-    return (schedule.years || []).map((year, yIdx) => {
+    return (displayedSchedule.years || []).map((year, yIdx) => {
       return year.map((term, tIdx) => {
         return term.map((course, cIdx) => {
           const diag = validationResult.diagnosticsMap.get(`term-${yIdx}-${tIdx}-${cIdx}`)
@@ -193,15 +238,26 @@ function App() {
         })
       })
     })
-  }, [schedule.years, validationResult.diagnosticsMap])
+  }, [displayedSchedule.years, validationResult.diagnosticsMap])
 
   return (
     <div className="app-container">
       <nav className="top-nav">
         <h1>Course Scheduler</h1>
-        <p>Total Credits: {calculateTotalCredits(schedule)}</p>
+        <p>Total Credits: {calculateTotalCredits(displayedSchedule)}</p>
         <div className="navUserSection">
-          <p>Student Name: {studentName}</p>
+          <label htmlFor="studentNameInput" className="studentNameLabel">
+            Student Name:
+          </label>
+          <input
+            id="studentNameInput"
+            type="text"
+            className="studentNameInput"
+            value={displayedStudentName}
+            disabled={isReadOnly}
+            onChange={(e) => setStudentName(e.target.value)}
+            placeholder="Student Name"
+          />
           <button 
             type="button" 
             className="btn-schedule-io" 
@@ -211,6 +267,29 @@ function App() {
           </button>
         </div>
       </nav>
+      {isReadOnly && (
+        <div className="readOnlyBanner" role="status">
+          <span>
+            Viewing <strong>Read-Only</strong> Schedule Snapshot: <strong>{displayedStudentName}</strong>
+          </span>
+          <div className="readOnlyBannerActions">
+            <button
+              type="button"
+              className="btn-submit"
+              onClick={handleAdoptReadOnlySnapshot}
+            >
+              Import as My Schedule
+            </button>
+            <button
+              type="button"
+              className="btn-close"
+              onClick={() => setReadOnlySnapshot(null)}
+            >
+              Exit Read-Only
+            </button>
+          </div>
+        </div>
+      )}
       <main className="main-container">
         <div className="availableCourses">
           {isLoading ? (
@@ -229,18 +308,20 @@ function App() {
             </div>
           ) : (
             <AvailableCourses 
-              onSelectCourse={(course) => setSelectedCourse(course)} 
-              onOpenAddTransferCourse={() => setIsAddTransferOpen(true)}
+              onSelectCourse={(course) => !isReadOnly && setSelectedCourse(course)} 
+              onOpenAddTransferCourse={() => !isReadOnly && setIsAddTransferOpen(true)}
               courseList={catalogWithRules} 
               schedule={allScheduledCourses}
+              isReadOnly={isReadOnly}
             />
           )}
         </div>
         <div className="scheduleWrapper">
           <TransferCreditsSection 
-            transferCourses={schedule.transferCourses || []} 
-            onAddClick={() => setIsAddTransferOpen(true)}
+            transferCourses={displayedSchedule.transferCourses || []} 
+            onAddClick={() => !isReadOnly && setIsAddTransferOpen(true)}
             onCourseClick={(course, location) => setManagedCourse({ ...course, currentTerm: location })}
+            isReadOnly={isReadOnly}
           />
           <div className="scheduleArea">
             {enrichedYears.map((year, i) => (
@@ -255,16 +336,16 @@ function App() {
           </div>
         </div>
       </main>
-      {selectedCourse && (
+      {selectedCourse && !isReadOnly && (
         <AddCourseDialog
           course={selectedCourse}
-          schedule={schedule}
+          schedule={displayedSchedule}
           catalogCourses={catalogWithRules}
           onClose={() => setSelectedCourse(null)}
           onConfirm={handleAddCourse}
         />
       )}
-      {isAddTransferOpen && (
+      {isAddTransferOpen && !isReadOnly && (
         <AddTransferCourseDialog
           catalogCourses={catalogWithRules}
           onClose={() => setIsAddTransferOpen(false)}
@@ -274,8 +355,9 @@ function App() {
       {managedCourse && (
         <ManageCourseDialog
           course={managedCourse}
-          schedule={schedule}
+          schedule={displayedSchedule}
           catalogCourses={catalogWithRules}
+          isReadOnly={isReadOnly}
           onClose={() => setManagedCourse(null)}
           onRemove={handleRemoveCourse}
           onMove={handleMoveCourse}
@@ -285,10 +367,17 @@ function App() {
       )}
       {isIODialogOpen && (
         <ImportExportDialog
-          schedule={schedule}
-          studentName={studentName}
+          schedule={displayedSchedule}
+          studentName={displayedStudentName}
+          isReadOnly={isReadOnly}
           onClose={() => setIsIODialogOpen(false)}
-          onImportSchedule={(newSchedule) => setSchedule(migrateSchedule(newSchedule))}
+          onImportSchedule={handleImportSnapshot}
+          onViewReadOnly={(snapshot) =>
+            setReadOnlySnapshot({
+              schedule: snapshot.schedule,
+              studentName: snapshot.studentName
+            })
+          }
           onResetSchedule={handleResetSchedule}
         />
       )}
@@ -297,7 +386,7 @@ function App() {
           course={inspectedRequirement.course}
           validation={inspectedRequirement.validation}
           onClose={() => setInspectedRequirement(null)}
-          onToggleWaiver={handleToggleWaiver}
+          onToggleWaiver={isReadOnly ? undefined : handleToggleWaiver}
         />
       )}
     </div>

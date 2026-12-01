@@ -1670,5 +1670,56 @@ main,
   color: var(--subtext1);
 }
 
+/* ==========================================================================
+   Student Name Input & Read-Only Schedule Snapshot Banner
+   ========================================================================== */
+
+.studentNameLabel {
+  font-size: 0.9em;
+  color: var(--subtext1);
+}
+
+.studentNameInput {
+  background-color: var(--surface0);
+  color: var(--text);
+  border: 1px solid var(--surface2);
+  border-radius: 6px;
+  padding: 0.3em 0.6em;
+  font-size: 0.9em;
+  font-family: inherit;
+  width: 11em;
+}
+
+.studentNameInput:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+.readOnlyBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 0.65em 1.25em;
+  background-color: rgba(249, 226, 175, 0.14);
+  border-bottom: 1px solid var(--yellow);
+  color: var(--text);
+  font-size: 0.92em;
+}
+
+.readOnlyBannerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+
+.readOnlyBannerActions .btn-submit,
+.readOnlyBannerActions .btn-close {
+  width: auto;
+  padding: 0.35em 0.9em;
+  font-size: 0.88em;
+}
+
+
 
 

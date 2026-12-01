@@ -5,7 +5,7 @@ import {
     formatLocationLabel 
 } from "../utils/scheduleMigration";
 
-function TransferCreditsSection({ transferCourses = [], onAddClick, onCourseClick }) {
+function TransferCreditsSection({ transferCourses = [], onAddClick, onCourseClick, isReadOnly = false }) {
     const totalTransferCredits = calculateCredits(transferCourses);
     const transferLocation = createTransferLocation();
 
@@ -20,6 +20,7 @@ function TransferCreditsSection({ transferCourses = [], onAddClick, onCourseClic
                     <button 
                         type="button" 
                         className="btn-add-transfer-credit"
+                        disabled={isReadOnly}
                         onClick={onAddClick}
                     >
                         + Add Transfer Credits
@@ -34,6 +35,7 @@ function TransferCreditsSection({ transferCourses = [], onAddClick, onCourseClic
                     <button 
                         type="button" 
                         className="btn-add-transfer-empty"
+                        disabled={isReadOnly}
                         onClick={onAddClick}
                     >
                         + Add Transfer Credits

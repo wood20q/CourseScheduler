@@ -19,7 +19,8 @@ function ManageCourseDialog({
     onRemove, 
     onMove, 
     onUpdate,
-    onToggleWaiver
+    onToggleWaiver,
+    isReadOnly = false
 }) {
     const isTransfer = Boolean(course?.isTransfer);
 
@@ -155,7 +156,7 @@ function ManageCourseDialog({
             <div className="dialogWrapper" onClick={(e) => e.stopPropagation()}>
                 <div className="dialogHeaderRow">
                     <h2>{isEditing ? "Edit Course Details" : "Course Details"}</h2>
-                    {isTransfer && !isEditing && (
+                    {isTransfer && !isEditing && !isReadOnly && (
                         <button
                             type="button"
                             className="btn-edit-details"
@@ -308,7 +309,7 @@ function ManageCourseDialog({
                             )}
 
                             {/* Waiver Toggle: Only available if not already satisfied */}
-                            {!isSatisfied && (
+                            {!isReadOnly && !isSatisfied && (
                                 <div className="manage-waiver-container">
                                     <label className="waiver-checkbox-label">
                                         <input
@@ -327,10 +328,12 @@ function ManageCourseDialog({
                             )}
                         </div>
 
-                        <hr className="dialogDivider" />
+                        {!isReadOnly && (
+                            <>
+                                <hr className="dialogDivider" />
 
-                        {/* Move Course Form */}
-                        <form onSubmit={handleMoveSubmit} className="manage-move-form">
+                                {/* Move Course Form */}
+                                <form onSubmit={handleMoveSubmit} className="manage-move-form">
                             <h3 className="dialogSubheading">Move Course</h3>
                             {isTransfer ? (
                                 <div className="formGroup">
@@ -504,6 +507,8 @@ function ManageCourseDialog({
                                 </div>
                             )}
                         </div>
+                            </>
+                        )}
 
                         <div className="formGroup buttons">
                             <button type="button" className="btn-close" onClick={onClose}>

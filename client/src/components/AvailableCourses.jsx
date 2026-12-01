@@ -5,7 +5,8 @@ function AvailableCourses({
     courseList = [], 
     onSelectCourse, 
     onOpenAddTransferCourse,
-    schedule = [] 
+    schedule = [],
+    isReadOnly = false
 }) {
     const [searchTerm, setSearchTerm] = useState('');
 
@@ -41,6 +42,7 @@ function AvailableCourses({
                 <button
                     type="button"
                     className="btn-add-transfer-sidebar"
+                    disabled={isReadOnly}
                     onClick={onOpenAddTransferCourse}
                 >
                     + Add Transfer Course
@@ -65,7 +67,8 @@ function AvailableCourses({
                         <CourseCard 
                             key={course.code} 
                             course={course}
-                            onSelectCourse={onSelectCourse} 
+                            onSelectCourse={onSelectCourse}
+                            isReadOnly={isReadOnly}
                         />
                     ))
                 ) : (

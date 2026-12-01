@@ -24,6 +24,10 @@ _Avoid_: Year 0, pre-year, custom term, external bucket
 A student's complete academic degree plan, comprising pre-college transfer credits and twelve terms structured across four academic years.
 _Avoid_: Degree audit, curriculum table, calendar
 
+**Schedule Snapshot**:
+A portable, point-in-time copy of a Schedule—including student attribution—used for exporting and sharing.
+_Avoid_: Schedule export, shared file, schedule backup
+
 **Term**:
 An academic session (Fall, Spring, or Summer) within a designated academic year holding a collection of planned courses.
 _Avoid_: Semester, quarter, period, block

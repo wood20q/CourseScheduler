@@ -17,7 +17,9 @@ import {
   removeCourseFromSchedule,
   moveCourseInSchedule,
   findCourseInSchedule,
-  toggleCourseWaiver
+  toggleCourseWaiver,
+  createScheduleSnapshot,
+  parseScheduleSnapshot
 } from '../utils/scheduleMigration';
 
 describe('scheduleMigration utils', () => {
@@ -408,6 +410,58 @@ describe('scheduleMigration utils', () => {
         expect(updated.years[0][0][0].isWaived).toBe(true);
         expect(frozenSchedule.years[0][0][0].isWaived).toBeUndefined();
         expect(updated.transferCourses[0]).toEqual(frozenSchedule.transferCourses[0]);
+      });
+    });
+
+    describe('Schedule Snapshot serialization and parsing', () => {
+      it('createScheduleSnapshot wraps the complete schedule with schemaVersion, exportedAt, and studentName', () => {
+        const schedule = {
+          transferCourses: [
+            { code: 'AP-CALC', name: 'AP Calc', credits: 4, isTransfer: true, satisfiesCourse: 'MATH101' }
+          ],
+          years: [
+            [[{ code: 'CS101', name: 'Intro CS', credits: 3, isWaived: true }], [], []],
+            [[], [], []],
+            [[], [], []],
+            [[], [], []]
+          ]
+        };
+
+        const snapshot = createScheduleSnapshot(schedule, '  Jane Doe  ');
+
+        expect(snapshot.schemaVersion).toBe(1);
+        expect(typeof snapshot.exportedAt).toBe('string');
+        expect(Number.isNaN(Date.parse(snapshot.exportedAt))).toBe(false);
+        expect(snapshot.studentName).toBe('Jane Doe');
+        expect(snapshot.transferCourses).toHaveLength(1);
+        expect(snapshot.transferCourses[0].satisfiesCourse).toBe('MATH101');
+        expect(snapshot.years[0][0][0].isWaived).toBe(true);
+      });
+
+      it('parseScheduleSnapshot extracts studentName and metadata when present, and returns null studentName for legacy snapshots', () => {
+        const modernSnapshot = {
+          schemaVersion: 1,
+          exportedAt: '2026-11-30T20:00:00.000Z',
+          studentName: '  Alex Rivera  ',
+          transferCourses: [],
+          years: [[[], [], []], [[], [], []], [[], [], []], [[], [], []]]
+        };
+
+        const parsedModern = parseScheduleSnapshot(modernSnapshot);
+        expect(parsedModern.studentName).toBe('Alex Rivera');
+        expect(parsedModern.schemaVersion).toBe(1);
+        expect(parsedModern.exportedAt).toBe('2026-11-30T20:00:00.000Z');
+        expect(parsedModern.schedule.years).toHaveLength(4);
+
+        const legacySnapshot = {
+          transferCourses: [],
+          years: [[[{ code: 'CS101', name: 'Intro CS', credits: 3 }], [], []], [[], [], []], [[], [], []], [[], [], []]]
+        };
+        const parsedLegacy = parseScheduleSnapshot(legacySnapshot);
+        expect(parsedLegacy.studentName).toBeNull();
+        expect(parsedLegacy.schemaVersion).toBeNull();
+        expect(parsedLegacy.exportedAt).toBeNull();
+        expect(parsedLegacy.schedule.years[0][0][0].code).toBe('CS101');
       });
     });
   });
