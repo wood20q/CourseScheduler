@@ -1877,6 +1877,19 @@ main,
   font-weight: 600;
 }
 
+.accordionTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.accordionChevron {
+  font-size: 0.85rem;
+  color: var(--subtext0, #a6adc8);
+  width: 0.9rem;
+  text-align: center;
+}
+
 .degreeProgramGroups {
   padding: 0.55rem;
   display: flex;

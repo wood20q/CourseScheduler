@@ -115,7 +115,12 @@ function DegreeAuditDrawer({
                 aria-expanded={expanded}
                 onClick={() => toggleExpand(program.id)}
               >
-                <span>{program.name}</span>
+                <span className="accordionTitleGroup">
+                  <span className="accordionChevron" aria-hidden="true">
+                    {expanded ? '▾' : '▸'}
+                  </span>
+                  <span>{program.name}</span>
+                </span>
                 <span className={`programProgressPill ${program.status}`}>
                   {program.satisfiedGroupsCount}/{program.totalGroupsCount}
                 </span>
