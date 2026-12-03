@@ -191,7 +191,9 @@ async function run() {
         [],
         []
       ]
-    ]
+    ],
+    degreePrograms: ['gened-core', 'cs-major'],
+    degreeOverrides: []
   };
 
   await sendSession('Runtime.evaluate', {
@@ -409,8 +411,8 @@ async function run() {
       const input = document.getElementById('scheduleFileInput');
       if (!input) return;
       const snapshot = {
-        schemaVersion: 1,
-        exportedAt: '2026-11-30T20:00:00.000Z',
+        schemaVersion: 2,
+        exportedAt: '2026-12-01T20:00:00.000Z',
         studentName: 'Jordan Lee',
         transferCourses: [
           { code: 'AP-CALC', name: 'AP Calculus BC', credits: 1, isTransfer: true, satisfiesCourse: 'MATH101' }
@@ -420,7 +422,9 @@ async function run() {
           [[{ code: 'CS240', name: 'Cybersecurity Fundamentals', credits: 1 }], [{ code: 'CS350', name: 'Software Engineering', credits: 1 }], []],
           [[], [], []],
           [[], [], []]
-        ]
+        ],
+        degreePrograms: ['gened-core', 'cs-major'],
+        degreeOverrides: []
       };
       const dt = new DataTransfer();
       dt.items.add(new File([JSON.stringify(snapshot)], 'Jordan_Lee_Schedule.json', { type: 'application/json' }));
@@ -439,6 +443,33 @@ async function run() {
   });
   await sleep(600);
   await capture('08-readonly-sharing.png');
+
+  // 9. Degree Audit Drawer & Needed for Degree Filter
+  await sendSession('Runtime.evaluate', {
+    expression: `(() => {
+      const exitBtn = Array.from(document.querySelectorAll('.readOnlyBannerActions button'))
+        .find(b => /exit read-only/i.test(b.textContent || ''));
+      if (exitBtn) exitBtn.click();
+    })()`
+  });
+  await sleep(400);
+
+  await sendSession('Runtime.evaluate', {
+    expression: `(() => {
+      const neededBtn = document.querySelector('.btn-needed-filter');
+      if (neededBtn) neededBtn.click();
+      const csChip = Array.from(document.querySelectorAll('.navProgramChip'))
+        .find(b => /Computer Science/i.test(b.textContent || ''));
+      if (csChip) {
+        csChip.click();
+      } else {
+        const auditBtn = document.querySelector('.btn-degree-audit-toggle');
+        if (auditBtn) auditBtn.click();
+      }
+    })()`
+  });
+  await sleep(600);
+  await capture('09-degree-audit-drawer.png');
 
   // Cleanup
   ws.close();
