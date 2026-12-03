@@ -1,0 +1,262 @@
+import { describe, it, expect } from 'vitest';
+import { evaluateDegreeAudit } from '../utils/degreeAudit';
+import { createEmptySchedule } from '../utils/scheduleMigration';
+
+const SAMPLE_CATALOG = [
+  { code: 'CS120', name: 'Intro to Python', credits: 1, attributes: ['QR'] },
+  { code: 'CS220', name: 'Data Structures', credits: 1, attributes: [] },
+  { code: 'CS240', name: 'Cybersecurity', credits: 1, attributes: [] },
+  { code: 'CS310', name: 'Databases', credits: 1, attributes: [] },
+  { code: 'CS320', name: 'Comp Org', credits: 1, attributes: [] },
+  { code: 'CS350', name: 'Software Eng', credits: 1, attributes: ['WR'] },
+  { code: 'CS370', name: 'Machine Learning', credits: 1, attributes: [] },
+  { code: 'MATH101', name: 'Calculus I', credits: 1, attributes: ['QR'] },
+  { code: 'MATH215', name: 'Linear Algebra', credits: 1, attributes: ['QR'] },
+  { code: 'MATH230', name: 'Discrete Math', credits: 1, attributes: ['QR'] },
+  { code: 'ENG200', name: 'Creative Writing', credits: 0.5, attributes: ['HUM', 'WR'] },
+  { code: 'ART110', name: 'Digital Photography', credits: 0.25, attributes: ['HUM'] },
+  { code: 'MUS105', name: 'Music Appreciation', credits: 0.25, attributes: ['HUM'] },
+  { code: 'PHIL101', name: 'Intro to Philosophy', credits: 0.5, attributes: ['HUM'] },
+  { code: 'BIO105', name: 'Intro to Biology', credits: 1, attributes: ['NS'] },
+  { code: 'CHEM110', name: 'General Chemistry', credits: 1, attributes: ['NS'] },
+  { code: 'PSY101', name: 'General Psychology', credits: 0.5, attributes: ['SS'] },
+  { code: 'ECO201', name: 'Microeconomics', credits: 0.5, attributes: ['SS'] },
+  { code: 'SOC101', name: 'Intro to Sociology', credits: 0.5, attributes: ['SS'] },
+  { code: 'COMM101', name: 'Public Speaking', credits: 0.5, attributes: ['WR'] }
+];
+
+const GENED_PROGRAM = {
+  id: 'gened-core',
+  name: 'General Education',
+  type: 'gened',
+  totalCreditsMin: 4,
+  groups: [
+    { id: 'gened-hum', name: 'Humanities & Arts', type: 'filter_credits', attributes: ['HUM'], minCredits: 1.5 },
+    { id: 'gened-ns', name: 'Natural Science', type: 'filter_credits', attributes: ['NS'], minCredits: 2.0 },
+    { id: 'gened-qr', name: 'Quantitative Reasoning', type: 'filter_credits', attributes: ['QR'], minCredits: 1.0 }
+  ]
+};
+
+const CS_MINOR = {
+  id: 'cs-minor',
+  name: 'Computer Science Minor',
+  type: 'minor',
+  groups: [
+    { id: 'cs-minor-core', name: 'Core', type: 'all_of', courses: ['CS120', 'CS220'] },
+    { id: 'cs-minor-electives', name: 'Electives', type: 'filter_credits', departments: ['CS'], minLevel: 200, minCredits: 2.0 }
+  ]
+};
+
+const DS_MAJOR = {
+  id: 'ds-major',
+  name: 'Data Science',
+  type: 'major',
+  groups: [
+    { id: 'ds-foundations', name: 'Foundations', type: 'all_of', courses: ['CS120', 'CS220', ['CS310', 'CS370']] },
+    { id: 'ds-domain', name: 'Domain Applications', type: 'pick_from', courses: ['ECO201', 'PSY101', 'SOC101', 'BIO105'], minCredits: 1.5 },
+    { id: 'ds-courses', name: 'Pick Two', type: 'pick_from', courses: ['MATH101', 'MATH215', 'MATH230'], minCourses: 2 }
+  ]
+};
+
+describe('Degree Audit Evaluation Engine (Ticket #48)', () => {
+  it('evaluates all_of (including inline OR), pick_from (minCourses & minCredits), filter_credits, and total_credits', () => {
+    const schedule = createEmptySchedule();
+    schedule.degreePrograms = ['ds-major'];
+    schedule.years[0][0] = [
+      { code: 'CS120', name: 'Intro to Python', credits: 1 },
+      { code: 'CS220', name: 'Data Structures', credits: 1 },
+      { code: 'CS370', name: 'Machine Learning', credits: 1 }
+    ];
+    schedule.years[0][1] = [
+      { code: 'BIO105', name: 'Intro to Biology', credits: 1 },
+      { code: 'PSY101', name: 'General Psychology', credits: 0.5 },
+      { code: 'MATH101', name: 'Calculus I', credits: 1 },
+      { code: 'MATH215', name: 'Linear Algebra', credits: 1 }
+    ];
+
+    const audit = evaluateDegreeAudit({
+      schedule,
+      programsCatalog: [GENED_PROGRAM, CS_MINOR, DS_MAJOR],
+      catalogCourses: SAMPLE_CATALOG
+    });
+
+    expect(audit.totalCredits).toBe(6.5);
+    expect(audit.graduationReady).toBe(true);
+    expect(audit.overallStatus).toBe('Graduation Ready');
+    expect(audit.programs).toHaveLength(1);
+    expect(audit.programs[0].status).toBe('satisfied');
+    expect(audit.programs[0].groups.every(g => g.status === 'satisfied')).toBe(true);
+  });
+
+  it('sums fractional credits (0.25, 0.5) accurately without IEEE-754 drift', () => {
+    const schedule = createEmptySchedule();
+    schedule.degreePrograms = ['gened-core'];
+    schedule.years[0][0] = [
+      { code: 'ART110', name: 'Digital Photography', credits: 0.25 },
+      { code: 'MUS105', name: 'Music Appreciation', credits: 0.25 },
+      { code: 'ENG200', name: 'Creative Writing', credits: 0.5 },
+      { code: 'PHIL101', name: 'Intro to Philosophy', credits: 0.5 }
+    ];
+
+    const audit = evaluateDegreeAudit({
+      schedule,
+      programsCatalog: [GENED_PROGRAM],
+      catalogCourses: SAMPLE_CATALOG
+    });
+
+    const humGroup = audit.programs[0].groups.find(g => g.id === 'gened-hum');
+    expect(humGroup.earnedCredits).toBe(1.5);
+    expect(humGroup.status).toBe('satisfied');
+  });
+
+  it('disallows intra-program double-counting using deterministic all_of -> pick_from -> filter_credits order', () => {
+    const schedule = createEmptySchedule();
+    schedule.degreePrograms = ['cs-minor'];
+    // CS220 is consumed by cs-minor-core (all_of), so it CANNOT also count toward cs-minor-electives (filter_credits CS >= 200)
+    schedule.years[0][0] = [
+      { code: 'CS120', name: 'Intro to Python', credits: 1 },
+      { code: 'CS220', name: 'Data Structures', credits: 1 },
+      { code: 'CS240', name: 'Cybersecurity', credits: 1 }
+    ];
+
+    const audit = evaluateDegreeAudit({
+      schedule,
+      programsCatalog: [CS_MINOR],
+      catalogCourses: SAMPLE_CATALOG
+    });
+
+    const electives = audit.programs[0].groups.find(g => g.id === 'cs-minor-electives');
+    expect(electives.earnedCredits).toBe(1);
+    expect(electives.status).toBe('remaining');
+  });
+
+  it('allows overlap between gened and major/minor programs by default', () => {
+    const schedule = createEmptySchedule();
+    schedule.degreePrograms = ['gened-core', 'cs-minor'];
+    schedule.years[0][0] = [
+      { code: 'CS120', name: 'Intro to Python', credits: 1 },
+      { code: 'CS220', name: 'Data Structures', credits: 1 },
+      { code: 'CS240', name: 'Cybersecurity', credits: 1 },
+      { code: 'CS310', name: 'Databases', credits: 1 }
+    ];
+
+    const audit = evaluateDegreeAudit({
+      schedule,
+      programsCatalog: [GENED_PROGRAM, CS_MINOR],
+      catalogCourses: SAMPLE_CATALOG
+    });
+
+    const qrGroup = audit.programs[0].groups.find(g => g.id === 'gened-qr');
+    expect(qrGroup.status).toBe('satisfied');
+    expect(audit.programs[1].status).toBe('satisfied');
+  });
+
+  it('resolves Course Equivalency on Transfer Courses and counts unarticulated Transfer Courses toward total_credits', () => {
+    const schedule = createEmptySchedule();
+    schedule.degreePrograms = ['gened-core'];
+    schedule.transferCourses = [
+      { code: 'AP-BIO', name: 'AP Biology', credits: 1, isTransfer: true, satisfiesCourse: 'BIO105' },
+      { code: 'ELEC-99', name: 'Transfer Elective', credits: 2, isTransfer: true, satisfiesCourse: null }
+    ];
+    schedule.years[0][0] = [
+      { code: 'CHEM110', name: 'General Chemistry', credits: 1 }
+    ];
+
+    const audit = evaluateDegreeAudit({
+      schedule,
+      programsCatalog: [GENED_PROGRAM],
+      catalogCourses: SAMPLE_CATALOG
+    });
+
+    expect(audit.totalCredits).toBe(4);
+    const nsGroup = audit.programs[0].groups.find(g => g.id === 'gened-ns');
+    expect(nsGroup.earnedCredits).toBe(2);
+    expect(nsGroup.status).toBe('satisfied');
+  });
+
+  it('still counts scheduled courses that have Unsatisfied Requirement Flags or Requirement Waivers', () => {
+    const schedule = createEmptySchedule();
+    schedule.degreePrograms = ['cs-minor'];
+    // CS220 scheduled without CS120 (unsatisfied prereq) + CS240 + CS310
+    schedule.years[0][0] = [
+      { code: 'CS220', name: 'Data Structures', credits: 1, isWaived: false },
+      { code: 'CS240', name: 'Cybersecurity', credits: 1 },
+      { code: 'CS310', name: 'Databases', credits: 1 }
+    ];
+
+    const audit = evaluateDegreeAudit({
+      schedule,
+      programsCatalog: [CS_MINOR],
+      catalogCourses: SAMPLE_CATALOG
+    });
+
+    const electives = audit.programs[0].groups.find(g => g.id === 'cs-minor-electives');
+    expect(electives.status).toBe('satisfied');
+  });
+
+  it('supports Degree Requirement Override Waive (group and all_of slot) and Substitute', () => {
+    const schedule = createEmptySchedule();
+    schedule.degreePrograms = ['cs-minor'];
+    schedule.transferCourses = [
+      { code: 'ELEC-200', name: 'Transfer Algorithms', credits: 1, isTransfer: true, satisfiesCourse: null }
+    ];
+    schedule.years[0][0] = [
+      { code: 'CS120', name: 'Intro to Python', credits: 1 },
+      { code: 'CS240', name: 'Cybersecurity', credits: 1 }
+    ];
+    schedule.degreeOverrides = [
+      { id: 'ov-1', programId: 'cs-minor', groupId: 'cs-minor-core', action: 'waive', targetCode: 'CS220', note: 'Advisor approved' },
+      { id: 'ov-2', programId: 'cs-minor', groupId: 'cs-minor-electives', action: 'substitute', sourceCode: 'ELEC-200', note: 'Transfer sub' }
+    ];
+
+    const audit = evaluateDegreeAudit({
+      schedule,
+      programsCatalog: [CS_MINOR],
+      catalogCourses: SAMPLE_CATALOG
+    });
+
+    const core = audit.programs[0].groups.find(g => g.id === 'cs-minor-core');
+    expect(core.status).toBe('satisfied');
+    expect(core.isWaived).toBe(true);
+
+    const electives = audit.programs[0].groups.find(g => g.id === 'cs-minor-electives');
+    expect(electives.status).toBe('satisfied');
+    expect(electives.earnedCredits).toBe(2);
+  });
+
+  it('requires >= 1 satisfied major, all gened/minors satisfied, totalCreditsMin met, and no unknown program IDs for Graduation Ready', () => {
+    const schedule = createEmptySchedule();
+    schedule.degreePrograms = ['gened-core', 'cs-minor']; // no major selected
+    schedule.years[0][0] = [
+      { code: 'CS120', name: 'Intro to Python', credits: 1 },
+      { code: 'CS220', name: 'Data Structures', credits: 1 },
+      { code: 'CS240', name: 'Cybersecurity', credits: 1 },
+      { code: 'CS310', name: 'Databases', credits: 1 }
+    ];
+
+    const auditNoMajor = evaluateDegreeAudit({
+      schedule,
+      programsCatalog: [GENED_PROGRAM, CS_MINOR, DS_MAJOR],
+      catalogCourses: SAMPLE_CATALOG
+    });
+    expect(auditNoMajor.graduationReady).toBe(false);
+    expect(auditNoMajor.overallStatus).toBe('Remaining');
+
+    // Unknown program ID blocks Graduation Ready
+    schedule.degreePrograms = ['ds-major', 'unknown-prog'];
+    schedule.years[0][1] = [
+      { code: 'CS370', name: 'ML', credits: 1 },
+      { code: 'BIO105', name: 'Bio', credits: 1 },
+      { code: 'PSY101', name: 'Psy', credits: 0.5 },
+      { code: 'MATH101', name: 'Calc', credits: 1 },
+      { code: 'MATH215', name: 'Linear', credits: 1 }
+    ];
+    const auditUnknown = evaluateDegreeAudit({
+      schedule,
+      programsCatalog: [GENED_PROGRAM, CS_MINOR, DS_MAJOR],
+      catalogCourses: SAMPLE_CATALOG
+    });
+    expect(auditUnknown.unknownProgramIds).toEqual(['unknown-prog']);
+    expect(auditUnknown.graduationReady).toBe(false);
+  });
+});

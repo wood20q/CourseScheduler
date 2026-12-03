@@ -2,6 +2,7 @@ const { DataTypes } = require('sequelize');
 const {
     canonicalizeCode,
     normalizeRequirements,
+    normalizeAttributes,
     validateCourseRequirements,
     validateCourseBatch
 } = require('../courseUtils');
@@ -15,6 +16,9 @@ function normalizeCourseInstance(course) {
     }
     if (course.corequisites !== undefined && course.corequisites !== null) {
         course.corequisites = normalizeRequirements(course.corequisites);
+    }
+    if (course.attributes !== undefined) {
+        course.attributes = normalizeAttributes(course.attributes);
     }
 }
 
@@ -60,6 +64,11 @@ module.exports = (sequelize) => {
           defaultValue: []
         },
         corequisites: {
+          type: DataTypes.JSON,
+          allowNull: true,
+          defaultValue: []
+        },
+        attributes: {
           type: DataTypes.JSON,
           allowNull: true,
           defaultValue: []

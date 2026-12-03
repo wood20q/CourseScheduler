@@ -1,7 +1,9 @@
 export function createEmptySchedule() {
   return {
     transferCourses: [],
-    years: Array.from({ length: 4 }, () => Array.from({ length: 3 }, () => []))
+    years: Array.from({ length: 4 }, () => Array.from({ length: 3 }, () => [])),
+    degreePrograms: [],
+    degreeOverrides: []
   };
 }
 
@@ -35,7 +37,13 @@ export function migrateSchedule(data) {
         year.map((term) =>
           term.map((c) => ({ ...c, credits: Number(c.credits) || 0 }))
         )
-      )
+      ),
+      degreePrograms: Array.isArray(data.degreePrograms)
+        ? data.degreePrograms.filter((id) => typeof id === 'string' && id.trim().length > 0)
+        : [],
+      degreeOverrides: Array.isArray(data.degreeOverrides)
+        ? data.degreeOverrides.filter((o) => o && typeof o === 'object')
+        : []
     };
   }
 
@@ -46,7 +54,9 @@ export function migrateSchedule(data) {
         year.map((term) =>
           term.map((c) => ({ ...c, credits: Number(c.credits) || 0 }))
         )
-      )
+      ),
+      degreePrograms: [],
+      degreeOverrides: []
     };
   }
 
@@ -96,6 +106,21 @@ export function validateSchedule(data) {
         }
       }
     }
+    if (data.degreePrograms !== undefined) {
+      if (!Array.isArray(data.degreePrograms) || !data.degreePrograms.every((id) => typeof id === 'string')) {
+        return "Invalid format: degreePrograms must be a list of program IDs.";
+      }
+    }
+    if (data.degreeOverrides !== undefined) {
+      if (!Array.isArray(data.degreeOverrides)) {
+        return "Invalid format: degreeOverrides must be a list of override records.";
+      }
+      for (const ov of data.degreeOverrides) {
+        if (!ov || typeof ov !== 'object' || !ov.programId || !ov.groupId || !['waive', 'substitute'].includes(ov.action)) {
+          return "Invalid format: each degreeOverride requires programId, groupId, and action ('waive' or 'substitute').";
+        }
+      }
+    }
     return null;
   }
 
@@ -115,6 +140,21 @@ export function validateSchedule(data) {
         for (const course of data[y][t]) {
           const err = validateCourse(course, `Year ${y + 1}, Term ${t + 1}`);
           if (err) return err;
+        }
+      }
+    }
+    if (data.degreePrograms !== undefined) {
+      if (!Array.isArray(data.degreePrograms) || !data.degreePrograms.every((id) => typeof id === 'string')) {
+        return "Invalid format: degreePrograms must be a list of program IDs.";
+      }
+    }
+    if (data.degreeOverrides !== undefined) {
+      if (!Array.isArray(data.degreeOverrides)) {
+        return "Invalid format: degreeOverrides must be a list of override records.";
+      }
+      for (const ov of data.degreeOverrides) {
+        if (!ov || typeof ov !== 'object' || !ov.programId || !ov.groupId || !['waive', 'substitute'].includes(ov.action)) {
+          return "Invalid format: each degreeOverride requires programId, groupId, and action ('waive' or 'substitute').";
         }
       }
     }
@@ -245,6 +285,7 @@ export function removeCourseFromSchedule(schedule, code) {
   const targetCode = code?.trim().toUpperCase();
 
   return {
+    ...normalized,
     transferCourses: normalized.transferCourses.filter(
       (c) => c.code?.trim().toUpperCase() !== targetCode
     ),
@@ -327,7 +368,7 @@ export function moveCourseInSchedule(schedule, code, targetLocation) {
   return addCourseToSchedule(normalized, found.course, targetLocation);
 }
 
-export const SNAPSHOT_SCHEMA_VERSION = 1;
+export const SNAPSHOT_SCHEMA_VERSION = 2;
 
 export function normalizeStudentName(studentName) {
   return typeof studentName === 'string' ? studentName.trim() : '';
@@ -345,7 +386,9 @@ export function createScheduleSnapshot(schedule, studentName = '') {
     exportedAt: new Date().toISOString(),
     studentName: cleanName || 'Student',
     transferCourses: normalized.transferCourses,
-    years: normalized.years
+    years: normalized.years,
+    degreePrograms: normalized.degreePrograms || [],
+    degreeOverrides: normalized.degreeOverrides || []
   };
 }
 
@@ -374,6 +417,7 @@ export function toggleCourseWaiver(schedule, courseCode) {
   const cleanCode = String(courseCode).trim().toUpperCase();
 
   return {
+    ...normalized,
     transferCourses: (normalized.transferCourses || []).map((c) =>
       String(c?.code || '').trim().toUpperCase() === cleanCode
         ? { ...c, isWaived: !c.isWaived }

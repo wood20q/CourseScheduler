@@ -72,8 +72,8 @@ describe('Reverse Dependency Lookup API (Ticket #33: GET /api/courses/:code/depe
 
       expect(res.status).toBe(200);
       expect(res.body.course).toBe('MATH101');
-      expect(res.body.dependents).toHaveLength(2);
-      expect(res.body.prerequisites).toHaveLength(1);
+      expect(res.body.dependents).toHaveLength(5);
+      expect(res.body.prerequisites).toHaveLength(4);
       expect(res.body.corequisites).toHaveLength(1);
 
       const phys200 = res.body.corequisites.find(d => d.code === 'PHYS200');

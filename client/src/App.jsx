@@ -7,11 +7,13 @@ import ImportExportDialog from './components/ImportExportDialog'
 import TransferCreditsSection from './components/TransferCreditsSection'
 import AddTransferCourseDialog from './components/AddTransferCourseDialog'
 import RequirementInspectorModal from './components/RequirementInspectorModal'
+import DegreeAuditDrawer from './components/DegreeAuditDrawer'
 import { 
   addCourseToSchedule as apiAddCourse, 
   removeCourseFromSchedule as apiRemoveCourse, 
   moveCourseInSchedule as apiMoveCourse, 
-  fetchCourses 
+  fetchCourses,
+  fetchPrograms
 } from './services/scheduleApi'
 import { 
   createEmptySchedule, 
@@ -23,16 +25,8 @@ import {
   toggleCourseWaiver
 } from './utils/scheduleMigration'
 import { validateSchedule } from './utils/requirementEngine'
+import { evaluateDegreeAudit, getNeededCourseCodesForAudit } from './utils/degreeAudit'
 import { useScheduleSharing } from './hooks/useScheduleSharing'
-
-export const FALLBACK_CATALOG = [
-  { id: 1, name: "Intro to Python", code: "CS120", credits: 1, description: "Intro to structured and object-oriented programming...", prerequisites: [], corequisites: [] },
-  { id: 2, name: "Data Structures and Algorithms", code: "CS220", credits: 1, description: "In-depth study of data structures, complexity, and sorting.", prerequisites: [['CS120']], corequisites: [] },
-  { id: 3, name: "Calculus I", code: "MATH101", credits: 1, description: "Fundamentals of limits, derivatives, and integrals.", prerequisites: [], corequisites: [] },
-  { id: 10, name: "General Physics", code: "PHYS200", credits: 1, description: "Calculus-based mechanics, thermodynamics, and waves.", prerequisites: [], corequisites: [['MATH101']] },
-  { id: 16, name: "Software Engineering", code: "CS350", credits: 1, description: "Methodologies for software design, testing, agile development, and team project management.", prerequisites: [['CS220', 'CS240']], corequisites: [] },
-  { id: 19, name: "Cybersecurity Fundamentals", code: "CS240", credits: 1, description: "Core concepts of network security, cryptography, vulnerability assessment, and defense strategies.", prerequisites: [['CS120']], corequisites: [] }
-]
 
 function App() {
   const [schedule, setSchedule] = useState(() => {
@@ -48,14 +42,18 @@ function App() {
   })
 
   const [availCourses, setAvailCourses] = useState([])
+  const [degreeProgramsCatalog, setDegreeProgramsCatalog] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [fetchError, setFetchError] = useState(null)
+  const [programsError, setProgramsError] = useState(null)
 
   const [selectedCourse, setSelectedCourse] = useState(null)
   const [managedCourse, setManagedCourse] = useState(null)
   const [inspectedRequirement, setInspectedRequirement] = useState(null)
   const [isIODialogOpen, setIsIODialogOpen] = useState(false)
   const [isAddTransferOpen, setIsAddTransferOpen] = useState(false)
+  const [isAuditDrawerOpen, setIsAuditDrawerOpen] = useState(false)
+  const [expandedProgramId, setExpandedProgramId] = useState(null)
 
   const {
     setStudentName,
@@ -77,9 +75,9 @@ function App() {
     }
   }, [schedule])
 
-  const loadCourses = () => {
+  const loadCatalogData = () => {
     setIsLoading(true)
-    fetchCourses()
+    const coursesPromise = fetchCourses()
       .then((data) => {
         setAvailCourses(data)
         setFetchError(null)
@@ -88,29 +86,47 @@ function App() {
         console.error("Error loading courses:", err)
         setFetchError(err.message)
       })
-      .finally(() => setIsLoading(false))
+
+    const programsPromise = fetchPrograms()
+      .then((data) => {
+        setDegreeProgramsCatalog(Array.isArray(data) ? data : [])
+        setProgramsError(null)
+      })
+      .catch((err) => {
+        console.error("Error loading degree programs:", err)
+        setProgramsError(err.message)
+      })
+
+    Promise.allSettled([coursesPromise, programsPromise]).finally(() => setIsLoading(false))
   }
 
   useEffect(() => {
-    fetchCourses()
-      .then((data) => {
-        setAvailCourses(data)
-        setFetchError(null)
-      })
-      .catch((err) => {
-        console.error("Error loading courses:", err)
-        setFetchError(err.message)
-      })
-      .finally(() => setIsLoading(false))
+    loadCatalogData()
   }, [])
+
+  // Auto-select default gened Degree Program on new/legacy schedules once programs load
+  useEffect(() => {
+    if (!degreeProgramsCatalog || degreeProgramsCatalog.length === 0) return
+    const defaultGened = degreeProgramsCatalog.find((p) => p.type === 'gened')
+    if (!defaultGened) return
+    setSchedule((prev) => {
+      const current = Array.isArray(prev.degreePrograms) ? prev.degreePrograms : []
+      if (current.length > 0) return prev
+      return {
+        ...prev,
+        degreePrograms: [defaultGened.id]
+      }
+    })
+  }, [degreeProgramsCatalog])
 
   // Augmented catalog with prerequisite/corequisite rules directly from course definitions
   const catalogWithRules = useMemo(() => {
-    const baseList = (availCourses && availCourses.length > 0) ? availCourses : FALLBACK_CATALOG
+    const baseList = availCourses || []
     return baseList.map(c => ({
       ...c,
       prerequisites: c.prerequisites || [],
-      corequisites: c.corequisites || []
+      corequisites: c.corequisites || [],
+      attributes: c.attributes || []
     }))
   }, [availCourses])
 
@@ -118,6 +134,56 @@ function App() {
   const validationResult = useMemo(() => {
     return validateSchedule(displayedSchedule, catalogWithRules)
   }, [displayedSchedule, catalogWithRules])
+
+  // Real-time Degree Audit evaluation
+  const degreeAudit = useMemo(() => {
+    return evaluateDegreeAudit({
+      schedule: displayedSchedule,
+      programsCatalog: degreeProgramsCatalog,
+      catalogCourses: catalogWithRules
+    })
+  }, [displayedSchedule, degreeProgramsCatalog, catalogWithRules])
+
+  const neededCourseCodes = useMemo(() => {
+    return getNeededCourseCodesForAudit(degreeAudit, degreeProgramsCatalog, catalogWithRules)
+  }, [degreeAudit, degreeProgramsCatalog, catalogWithRules])
+
+  const openRequirementGroupCount = useMemo(() => {
+    return degreeAudit.programs.reduce(
+      (sum, prog) => sum + prog.groups.filter((g) => g.status !== 'satisfied').length,
+      0
+    )
+  }, [degreeAudit])
+
+  const handleToggleProgram = whenEditable((programId) => {
+    const defaultGened = degreeProgramsCatalog.find((p) => p.type === 'gened')
+    setSchedule((prev) => {
+      const current = Array.isArray(prev.degreePrograms) ? prev.degreePrograms : []
+      if (current.includes(programId)) {
+        if (defaultGened && programId === defaultGened.id) return prev
+        return { ...prev, degreePrograms: current.filter((id) => id !== programId) }
+      }
+      return { ...prev, degreePrograms: [...current, programId] }
+    })
+  })
+
+  const handleAddDegreeOverride = whenEditable((overrideData) => {
+    setSchedule((prev) => {
+      const existing = Array.isArray(prev.degreeOverrides) ? prev.degreeOverrides : []
+      const id = `ov-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      return {
+        ...prev,
+        degreeOverrides: [...existing, { id, ...overrideData }]
+      }
+    })
+  })
+
+  const handleRemoveDegreeOverride = whenEditable((overrideId) => {
+    setSchedule((prev) => ({
+      ...prev,
+      degreeOverrides: (prev.degreeOverrides || []).filter((o) => o.id !== overrideId)
+    }))
+  })
 
   const openAddCourseDialog = whenEditable(setSelectedCourse)
   const openAddTransferDialog = whenEditable(() => setIsAddTransferOpen(true))
@@ -212,8 +278,35 @@ function App() {
   return (
     <div className="app-container">
       <nav className="top-nav">
-        <h1>Course Scheduler</h1>
-        <p>Total Credits: {calculateTotalCredits(displayedSchedule)}</p>
+        <div className="navLeft">
+          <h1>Course Scheduler</h1>
+        </div>
+        <div className="navCenterSummary">
+          <p>Total Credits: {calculateTotalCredits(displayedSchedule)}</p>
+          <div className="navProgramChips">
+            {degreeAudit.programs.map((prog) => (
+              <button
+                key={prog.id}
+                type="button"
+                className={`navProgramChip ${prog.status}`}
+                onClick={() => {
+                  setIsAuditDrawerOpen(true)
+                  setExpandedProgramId(prog.id)
+                }}
+              >
+                {prog.name} {prog.satisfiedGroupsCount}/{prog.totalGroupsCount}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className={`btn-degree-audit-toggle ${isAuditDrawerOpen ? 'active' : ''}`}
+            aria-expanded={isAuditDrawerOpen}
+            onClick={() => setIsAuditDrawerOpen((prev) => !prev)}
+          >
+            Degree Audit
+          </button>
+        </div>
         <div className="navUserSection">
           <label htmlFor="studentNameInput" className="studentNameLabel">
             Student Name:
@@ -259,7 +352,20 @@ function App() {
           </div>
         </div>
       )}
-      <main className="main-container">
+      {programsError && (
+        <div className="apiErrorBanner" role="alert" style={{ padding: '0.6rem 1rem', background: '#fde8e8', color: 'var(--red, #b91c1c)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+          <span>Failed to load Degree Programs: {programsError}</span>
+          <button
+            type="button"
+            className="btn-submit"
+            onClick={loadCatalogData}
+            style={{ width: 'auto', padding: '0.3em 0.9em' }}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+      <main className={`main-container ${isAuditDrawerOpen ? 'with-audit-drawer' : ''}`}>
         <div className="availableCourses">
           {isLoading ? (
             <p>Loading Courses...</p>
@@ -269,7 +375,7 @@ function App() {
               <button 
                 type="button" 
                 className="btn-submit" 
-                onClick={loadCourses}
+                onClick={loadCatalogData}
                 style={{ width: 'auto', padding: '0.4em 1.2em' }}
               >
                 Retry
@@ -282,6 +388,8 @@ function App() {
               courseList={catalogWithRules} 
               schedule={allScheduledCourses}
               isReadOnly={isReadOnly}
+              neededCourseCodes={neededCourseCodes}
+              openGroupCount={openRequirementGroupCount}
             />
           )}
         </div>
@@ -304,6 +412,24 @@ function App() {
             ))}
           </div>
         </div>
+        {isAuditDrawerOpen && (
+          <DegreeAuditDrawer
+            audit={degreeAudit}
+            programsCatalog={degreeProgramsCatalog}
+            catalogCourses={catalogWithRules}
+            scheduledCourses={allScheduledCourses}
+            degreeOverrides={displayedSchedule.degreeOverrides || []}
+            selectedProgramIds={displayedSchedule.degreePrograms || []}
+            expandedProgramId={expandedProgramId}
+            onExpandProgram={setExpandedProgramId}
+            onToggleProgram={handleToggleProgram}
+            onQuickAddCourse={openAddCourseDialog}
+            onAddOverride={handleAddDegreeOverride}
+            onRemoveOverride={handleRemoveDegreeOverride}
+            onClose={() => setIsAuditDrawerOpen(false)}
+            isReadOnly={isReadOnly}
+          />
+        )}
       </main>
       {selectedCourse && !isReadOnly && (
         <AddCourseDialog

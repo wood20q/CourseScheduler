@@ -16,6 +16,22 @@ export async function fetchCourses() {
     return response.json()
 }
 
+// Fetching all pre-defined Degree Programs
+export async function fetchPrograms() {
+    const response = await fetch(`${API_BASE_URL}/programs`)
+    if (!response.ok) {
+        let errorMsg = `Failed to load Degree Programs (${response.status} ${response.statusText})`;
+        try {
+            const errorData = await response.json();
+            if (errorData?.error) errorMsg = errorData.error;
+        } catch {
+            // keep standard HTTP status message if JSON parsing fails
+        }
+        throw new Error(errorMsg);
+    }
+    return response.json()
+}
+
 export async function addCourseToSchedule(termList, course, schedule) {
     const response = await fetch(`${API_BASE_URL}/schedule/addCourse`, {
         method: 'POST',

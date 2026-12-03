@@ -42,7 +42,7 @@ describe('ImportExportDialog - Schedule Snapshot & Read-Only Flow', () => {
     });
     const parsed = JSON.parse(text);
 
-    expect(parsed.schemaVersion).toBe(1);
+    expect(parsed.schemaVersion).toBe(2);
     expect(typeof parsed.exportedAt).toBe('string');
     expect(parsed.studentName).toBe('Taylor Swift');
     expect(parsed.years[0][0][0].code).toBe('CS120');

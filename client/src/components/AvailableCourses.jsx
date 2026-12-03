@@ -1,14 +1,18 @@
 import { useState } from "react";
 import CourseCard from "./CourseCard";
+import { canonicalizeCode } from "../utils/requirementEngine";
 
 function AvailableCourses({ 
     courseList = [], 
     onSelectCourse, 
     onOpenAddTransferCourse,
     schedule = [],
-    isReadOnly = false
+    isReadOnly = false,
+    neededCourseCodes = null,
+    openGroupCount = 0
 }) {
     const [searchTerm, setSearchTerm] = useState('');
+    const [onlyNeeded, setOnlyNeeded] = useState(false);
 
     // 1. Gather codes of courses already in the schedule
     // And codes of home courses satisfied by transfer courses!
@@ -27,8 +31,11 @@ function AvailableCourses({
         (course) => course?.code && !placedCodes.has(course.code.toLowerCase().trim())
     );
 
-    // 3. Filter unplaced courses by the search term
+    // 3. Filter unplaced courses by Needed for Degree toggle and search term
     const displayedCourses = unplacedCourses.filter((course) => {
+        if (onlyNeeded && neededCourseCodes && !neededCourseCodes.has(canonicalizeCode(course.code))) {
+            return false;
+        }
         const term = searchTerm.toLowerCase().trim();
         return (
             (course.code && course.code.toLowerCase().includes(term)) ||
@@ -47,6 +54,16 @@ function AvailableCourses({
                 >
                     + Add Transfer Course
                 </button>
+                {neededCourseCodes && (
+                    <button
+                        type="button"
+                        className={`btn-needed-filter ${onlyNeeded ? 'active' : ''}`}
+                        aria-pressed={onlyNeeded}
+                        onClick={() => setOnlyNeeded((prev) => !prev)}
+                    >
+                        Needed for Degree ({openGroupCount})
+                    </button>
+                )}
             </div>
             <form id="searchForm" onSubmit={(e) => e.preventDefault()}>
                 <input 

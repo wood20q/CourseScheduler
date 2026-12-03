@@ -601,10 +601,37 @@ function findDependentCourses(code, catalogCourses = []) {
   return dependents;
 }
 
+/**
+ * Validates and normalizes an array of Catalog Course attribute tags.
+ * Trims, uppercases, and deduplicates non-empty strings.
+ */
+function normalizeAttributes(attributes) {
+  if (attributes === undefined || attributes === null) {
+    return [];
+  }
+  if (!Array.isArray(attributes)) {
+    throw new Error('Course attributes must be an array of non-empty strings');
+  }
+  const seen = new Set();
+  const result = [];
+  for (const item of attributes) {
+    if (typeof item !== 'string' || !item.trim()) {
+      throw new Error('Course attributes must be an array of non-empty strings');
+    }
+    const normalized = item.trim().toUpperCase();
+    if (!seen.has(normalized)) {
+      seen.add(normalized);
+      result.push(normalized);
+    }
+  }
+  return result;
+}
+
 module.exports = {
   canonicalizeCode,
   isValidCourseCode,
   normalizeRequirements,
+  normalizeAttributes,
   extractCourseCodes,
   detectPrerequisiteCycle,
   validateCourseRequirements,

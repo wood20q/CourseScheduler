@@ -5,6 +5,7 @@ import * as scheduleApi from '../services/scheduleApi';
 
 vi.mock('../services/scheduleApi', () => ({
   fetchCourses: vi.fn(),
+  fetchPrograms: vi.fn().mockResolvedValue([]),
   addCourseToSchedule: vi.fn(),
   removeCourseFromSchedule: vi.fn(),
   moveCourseInSchedule: vi.fn()
