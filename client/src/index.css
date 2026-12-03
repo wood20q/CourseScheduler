@@ -1945,14 +1945,36 @@ main,
 .btn-quick-add-course,
 .btn-waive-group,
 .btn-waive-slot,
-.btn-remove-override {
+.btn-remove-override,
+.groupOverrideControls select {
   padding: 0.15rem 0.45rem;
   border-radius: 4px;
   border: 1px solid var(--surface2, #585b70);
-  background: var(--surface1, #45475a);
+  background-color: var(--surface1, #45475a);
   color: var(--text, #cdd6f4);
+  font-family: inherit;
   font-size: 0.75rem;
   cursor: pointer;
+}
+
+.groupOverrideControls select {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  background-color: var(--mantle, #181825);
+  outline: none;
+  text-overflow: ellipsis;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.groupOverrideControls select:focus {
+  border-color: var(--mauve, #cba6f7);
+  box-shadow: 0 0 0 2px rgba(203, 166, 247, 0.2);
+}
+
+.groupOverrideControls select option {
+  background-color: var(--mantle, #181825);
+  color: var(--text, #cdd6f4);
 }
 
 .groupOverrideItem {
