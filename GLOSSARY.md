@@ -51,3 +51,19 @@ _Avoid_: Override, wave, pass, bypass
 **Unsatisfied Requirement Flag**:
 A visual warning indicator displayed on a scheduled course card when one or more of its prerequisite or corequisite requirements are unmet.
 _Avoid_: Error badge, conflict mark, warning tag
+
+**Degree Program**:
+A pre-defined academic curriculum template (`gened`, `major`, or `minor`) composed of one or more `Requirement Group`s and optional credit minimums that a student can select on their `Schedule`.
+_Avoid_: Degree template, curriculum track, study plan
+
+**Requirement Group**:
+A named rule unit within a `Degree Program` specifying a condition that coursework on a `Schedule` must satisfy—such as required courses, a pick-N or credit-pool selection, a filtered credit total, or an overall credit minimum.
+_Avoid_: Rule bucket, requirement block, course checklist
+
+**Degree Audit**:
+The automated evaluation of a student's `Schedule` against their selected `Degree Program`s, reporting satisfied and remaining `Requirement Group`s and overall graduation readiness.
+_Avoid_: Schedule check, credit audit, graduation report
+
+**Degree Requirement Override**:
+An advisor-approved graduation exception recorded on a `Schedule`'s degree-audit state—either a **waiver** (exempting a `Requirement Group` or required course slot without adding the course to the `Schedule`) or a **substitution** (applying an alternate scheduled `Catalog Course` or `Transfer Course` to satisfy a `Requirement Group`).
+_Avoid_: Requirement Waiver, graduation bypass, course swap

@@ -424,34 +424,53 @@ describe('scheduleMigration utils', () => {
             [[], [], []],
             [[], [], []],
             [[], [], []]
-          ]
+          ],
+          degreePrograms: ['gened-core', 'cs-major'],
+          degreeOverrides: [{ id: 'ov-1', programId: 'cs-major', groupId: 'cs-core', action: 'waive', targetCode: 'CS240' }]
         };
 
         const snapshot = createScheduleSnapshot(schedule, '  Jane Doe  ');
 
-        expect(snapshot.schemaVersion).toBe(1);
+        expect(snapshot.schemaVersion).toBe(2);
         expect(typeof snapshot.exportedAt).toBe('string');
         expect(Number.isNaN(Date.parse(snapshot.exportedAt))).toBe(false);
         expect(snapshot.studentName).toBe('Jane Doe');
         expect(snapshot.transferCourses).toHaveLength(1);
         expect(snapshot.transferCourses[0].satisfiesCourse).toBe('MATH101');
         expect(snapshot.years[0][0][0].isWaived).toBe(true);
+        expect(snapshot.degreePrograms).toEqual(['gened-core', 'cs-major']);
+        expect(snapshot.degreeOverrides).toHaveLength(1);
       });
 
-      it('parseScheduleSnapshot extracts studentName and metadata when present, and returns null studentName for legacy snapshots', () => {
+      it('parseScheduleSnapshot extracts degreePrograms/degreeOverrides from v2 and defaults missing fields on v1/legacy snapshots', () => {
         const modernSnapshot = {
-          schemaVersion: 1,
+          schemaVersion: 2,
           exportedAt: '2026-11-30T20:00:00.000Z',
           studentName: '  Alex Rivera  ',
           transferCourses: [],
-          years: [[[], [], []], [[], [], []], [[], [], []], [[], [], []]]
+          years: [[[], [], []], [[], [], []], [[], [], []], [[], [], []]],
+          degreePrograms: ['gened-core', 'math-minor'],
+          degreeOverrides: [{ id: 'ov-1', programId: 'math-minor', groupId: 'math-minor-core', action: 'waive' }]
         };
 
         const parsedModern = parseScheduleSnapshot(modernSnapshot);
         expect(parsedModern.studentName).toBe('Alex Rivera');
-        expect(parsedModern.schemaVersion).toBe(1);
+        expect(parsedModern.schemaVersion).toBe(2);
         expect(parsedModern.exportedAt).toBe('2026-11-30T20:00:00.000Z');
         expect(parsedModern.schedule.years).toHaveLength(4);
+        expect(parsedModern.schedule.degreePrograms).toEqual(['gened-core', 'math-minor']);
+        expect(parsedModern.schedule.degreeOverrides).toHaveLength(1);
+
+        const v1Snapshot = {
+          schemaVersion: 1,
+          exportedAt: '2026-11-30T20:00:00.000Z',
+          studentName: 'Pat Lee',
+          transferCourses: [],
+          years: [[[{ code: 'CS101', name: 'Intro CS', credits: 3 }], [], []], [[], [], []], [[], [], []], [[], [], []]]
+        };
+        const parsedV1 = parseScheduleSnapshot(v1Snapshot);
+        expect(parsedV1.schedule.degreePrograms).toEqual([]);
+        expect(parsedV1.schedule.degreeOverrides).toEqual([]);
 
         const legacySnapshot = {
           transferCourses: [],
@@ -462,6 +481,39 @@ describe('scheduleMigration utils', () => {
         expect(parsedLegacy.schemaVersion).toBeNull();
         expect(parsedLegacy.exportedAt).toBeNull();
         expect(parsedLegacy.schedule.years[0][0][0].code).toBe('CS101');
+        expect(parsedLegacy.schedule.degreePrograms).toEqual([]);
+        expect(parsedLegacy.schedule.degreeOverrides).toEqual([]);
+      });
+
+      it('preserves degreePrograms and degreeOverrides across addCourseToSchedule, removeCourseFromSchedule, and toggleCourseWaiver', () => {
+        const base = {
+          ...createEmptySchedule(),
+          degreePrograms: ['gened-core', 'cs-major'],
+          degreeOverrides: [{ id: 'ov-1', programId: 'cs-major', groupId: 'cs-core', action: 'waive' }]
+        };
+        const afterAdd = addCourseToSchedule(base, { code: 'CS120', name: 'Intro', credits: 1 }, [0, 0]);
+        expect(afterAdd.degreePrograms).toEqual(['gened-core', 'cs-major']);
+        expect(afterAdd.degreeOverrides).toHaveLength(1);
+
+        const afterWaive = toggleCourseWaiver(afterAdd, 'CS120');
+        expect(afterWaive.degreePrograms).toEqual(['gened-core', 'cs-major']);
+        expect(afterWaive.degreeOverrides).toHaveLength(1);
+
+        const afterRemove = removeCourseFromSchedule(afterWaive, 'CS120');
+        expect(afterRemove.degreePrograms).toEqual(['gened-core', 'cs-major']);
+        expect(afterRemove.degreeOverrides).toHaveLength(1);
+      });
+
+      it('validateSchedule validates degreePrograms and degreeOverrides when present', () => {
+        expect(validateSchedule({ ...createEmptySchedule(), degreePrograms: 'not-an-array' })).toBeTruthy();
+        expect(validateSchedule({ ...createEmptySchedule(), degreePrograms: [123] })).toBeTruthy();
+        expect(validateSchedule({ ...createEmptySchedule(), degreeOverrides: 'not-an-array' })).toBeTruthy();
+        expect(validateSchedule({ ...createEmptySchedule(), degreeOverrides: [{}] })).toBeTruthy();
+        expect(validateSchedule({
+          ...createEmptySchedule(),
+          degreePrograms: ['gened-core'],
+          degreeOverrides: [{ id: 'ov-1', programId: 'gened-core', groupId: 'gened-hum', action: 'waive' }]
+        })).toBeNull();
       });
     });
   });

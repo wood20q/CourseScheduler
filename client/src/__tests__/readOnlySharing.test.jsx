@@ -6,6 +6,7 @@ import { createEmptySchedule } from '../utils/scheduleMigration';
 
 vi.mock('../services/scheduleApi', () => ({
   fetchCourses: vi.fn(),
+  fetchPrograms: vi.fn().mockResolvedValue([]),
   addCourseToSchedule: vi.fn(),
   removeCourseFromSchedule: vi.fn(),
   moveCourseInSchedule: vi.fn()
@@ -112,5 +113,63 @@ describe('App - Student Name & Read-Only Schedule Sharing', () => {
     expect(localStorage.getItem('course_scheduler_student_name')).toBe('Alex Rivera');
     const storedSchedule = JSON.parse(localStorage.getItem('course_scheduler_data'));
     expect(storedSchedule.years[0][0][0].code).toBe('CS220');
+  });
+
+  it('evaluates Schedule Snapshot v2 Degree Audit in Read-Only Mode, keeps overrides inspectable, disables edits, and warns on unknown programs', async () => {
+    scheduleApi.fetchPrograms.mockResolvedValue([
+      {
+        id: 'gened-core',
+        name: 'General Education',
+        type: 'gened',
+        totalCreditsMin: 1,
+        groups: []
+      },
+      {
+        id: 'cs-major',
+        name: 'Computer Science',
+        type: 'major',
+        groups: [
+          { id: 'cs-core', name: 'CS Core', type: 'all_of', courses: ['CS120', 'CS220'] }
+        ]
+      }
+    ]);
+
+    seedActiveSchedule();
+
+    const sharedSchedule = createEmptySchedule();
+    sharedSchedule.years[0][0] = [
+      { id: 1, code: 'CS120', name: 'Intro to Python', credits: 1, prerequisites: [], corequisites: [] }
+    ];
+    const snapshot = {
+      schemaVersion: 2,
+      exportedAt: '2026-12-01T10:00:00.000Z',
+      studentName: 'Jordan Lee',
+      ...sharedSchedule,
+      degreePrograms: ['cs-major', 'unknown-degree'],
+      degreeOverrides: [
+        { id: 'ov-1', programId: 'cs-major', groupId: 'cs-core', action: 'waive', targetCode: 'CS220', note: 'Advisor exemption' }
+      ]
+    };
+
+    render(<App />);
+    expect(await screen.findByText('CS120')).toBeInTheDocument();
+
+    await openSnapshotReadOnly(snapshot, 'Jordan_v2.json');
+
+    fireEvent.click(screen.getByRole('button', { name: /Degree Audit/i }));
+
+    expect(await screen.findByText(/Unknown Degree Program ID\(s\): unknown-degree/i)).toBeInTheDocument();
+    expect(screen.getByText(/Remaining/i)).toBeInTheDocument();
+    expect(screen.getByText(/Waived \(CS220\): Advisor exemption/i)).toBeInTheDocument();
+
+    // Editing controls are disabled/absent in Read-Only Mode
+    expect(screen.queryByRole('button', { name: /Remove override/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Waive /i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Computer Science$/i })).toBeDisabled();
+
+    // localStorage remains untouched
+    const storedSchedule = JSON.parse(localStorage.getItem('course_scheduler_data'));
+    expect(storedSchedule.degreePrograms).toEqual(['gened-core']);
+    expect(storedSchedule.degreeOverrides).toEqual([]);
   });
 });

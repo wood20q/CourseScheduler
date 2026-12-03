@@ -64,6 +64,13 @@ Open a classmate's or advisee's **Schedule Snapshot** (`.json`) via **View Read-
 
 ---
 
+### 9. Degree Audit Drawer & Graduation Progress Tracking
+Click any **Degree Program** progress chip or the **Degree Audit** toggle in the centered header to dock the collapsible right-hand **Degree Audit** drawer beside your 4-year grid. Select `gened`, `major`, and `minor` templates, monitor `Requirement Group` progress and **Graduation Ready** status, add unmet courses inline with `+ <Course>`, apply advisor **Degree Requirement Override**s (**Waive** or **Substitute**), and toggle **Needed for Degree** in the sidebar to narrow the catalog to courses you still need.
+
+![Degree Audit Drawer](docs/screenshots/09-degree-audit-drawer.png)
+
+---
+
 ## ✨ Features
 
 - **Pre-College Transfer Credits Section:** Dedicated container positioned above Year 1 for AP exams, IB credits, and high school dual-enrollment coursework.
@@ -76,7 +83,10 @@ Open a classmate's or advisee's **Schedule Snapshot** (`.json`) via **View Read-
 - **Pure Client-Side Persistence:** Degree plans automatically persist in browser `localStorage`, ensuring progress is private and never lost across reloads.
 - **Prerequisite & Corequisite Validation:** Real-time DNF requirement evaluation across pre-college transfer credits and 12 academic terms, surfacing **Unsatisfied Requirement Flag**s on out-of-sequence courses.
 - **Advisor Requirement Waivers:** Inspect missing prerequisites or corequisites in the **Requirement Audit** modal and apply or revoke explicit **Requirement Waiver**s.
-- **Schedule Snapshot Sharing & Read-Only Mode:** Edit your **Student Name** in the top bar, export portable `.json` **Schedule Snapshot**s (`schemaVersion`, `exportedAt`, `studentName`, and full schedule), and open shared snapshots in non-destructive **Read-Only Mode** without overwriting your saved `localStorage` plan.
+- **Degree Program Templates & Degree Audit:** Select pre-defined `gened`, `major`, and `minor` **Degree Program** templates (`gened-core`, `cs-major`, `math-major`, `ds-major`, `cs-minor`, `math-minor`) served via `/api/programs` and evaluate `all_of` (including inline OR), `pick_from`, `filter_credits`, and `total_credits` **Requirement Group**s reactively against your **Schedule**—including **Transfer Course** **Course Equivalency** attributes and intra-program double-counting rules.
+- **Degree Requirement Overrides (`Waive` & `Substitute`):** Record graduation-level waivers on **Requirement Group**s or `all_of` course slots, or substitute an alternate scheduled **Catalog Course** or **Transfer Course** directly from the **Degree Audit** drawer.
+- **Needed for Degree Filter & Quick-Adds:** Narrow the available **Catalog Course** sidebar to courses matching open **Requirement Group**s, or click inline `+ <Course>` buttons inside the **Degree Audit** drawer to schedule missing requirements.
+- **Schedule Snapshot Sharing & Read-Only Mode:** Edit your **Student Name** in the top bar, export portable `.json` **Schedule Snapshot**s (`schemaVersion: 2` with `exportedAt`, `studentName`, `degreePrograms`, `degreeOverrides`, and full schedule), and open shared snapshots in non-destructive **Read-Only Mode** without overwriting your saved `localStorage` plan.
 - **Backward-Compatible JSON Import / Export:** Automatically upgrades legacy 4x3 array exports and legacy snapshots missing `studentName`.
 - **Catppuccin Mocha Dark Theme:** Elegant dark palette with rounded schedule corners, clear typography, and focused modal dialogs.
 - **Vercel Multi-Service Ready:** Configured with `vercel.json` to deploy both Vite frontend and Express backend as a unified project.
@@ -121,7 +131,14 @@ Open a classmate's or advisee's **Schedule Snapshot** (`.json`) via **View Read-
 2. Click the badge to open the **Requirement Audit** modal and inspect missing prerequisites or corequisites.
 3. Click **Waive Requirements for this Course** (or **Revoke Requirement Waiver**) to grant or remove an advisor **Requirement Waiver**.
 
-### 7. Resetting the Schedule
+### 7. Tracking Graduation Progress with Degree Audit
+1. Your default **General Education** (`gened-core`) **Degree Program** is automatically selected when you start a new schedule.
+2. Click **Degree Audit** (or any program progress chip) in the top header to open the right-hand **Degree Audit** drawer.
+3. Toggle one or more **major** or **minor** **Degree Program**s to track alongside General Education.
+4. Expand any program accordion to inspect **Requirement Group** progress (`Satisfied`, `Waived`, or `Remaining`), matched course chips, inline `+ <Course>` quick-add buttons, and **Waive** / **Substitute** controls.
+5. Toggle **Needed for Degree** in the left **Available Courses** sidebar to filter the catalog to courses that satisfy your remaining **Requirement Group**s.
+
+### 8. Resetting the Schedule
 1. Open the **Import / Export** dialog.
 2. Under **Reset Schedule**, click **Clear Entire Schedule**.
 3. Confirm with **Yes, Clear Schedule** to reset both transfer credits and all academic terms to an empty state.
@@ -139,6 +156,7 @@ CourseScheduler/
 │   │   │   ├── AddTransferCourseDialog.jsx
 │   │   │   ├── AvailableCourses.jsx
 │   │   │   ├── CourseCard.jsx
+│   │   │   ├── DegreeAuditDrawer.jsx
 │   │   │   ├── ImportExportDialog.jsx
 │   │   │   ├── ManageCourseDialog.jsx
 │   │   │   ├── RequirementFlag.jsx
@@ -148,7 +166,7 @@ CourseScheduler/
 │   │   │   └── Year.jsx
 │   │   ├── hooks/              # useScheduleSharing.js (student name & read-only snapshot state)
 │   │   ├── services/           # scheduleApi.js (API client)
-│   │   ├── utils/              # scheduleMigration.js & requirementEngine.js
+│   │   ├── utils/              # scheduleMigration.js, requirementEngine.js & degreeAudit.js
 │   │   ├── __tests__/          # Frontend test suite (Vitest + React Testing Library)
 │   │   ├── App.jsx             # Root application component & state management
 │   │   ├── index.css           # Catppuccin Mocha styling
@@ -160,6 +178,7 @@ CourseScheduler/
 │   ├── __tests__/              # Backend test suite (Jest + Supertest)
 │   ├── database.sqlite         # SQLite database file
 │   ├── db.js                   # Sequelize connection & model initialization
+│   ├── degreePrograms.js       # Pre-defined Degree Program templates (gened, major, minor)
 │   ├── index.js                # Express app & API routes
 │   ├── initialCourses.js       # Default catalog course seed data
 │   ├── scheduleService.js      # Pure scheduling logic (add, remove, move)
@@ -224,14 +243,14 @@ Open your browser at `http://localhost:5173`. Any API calls to `/api` are automa
 cd client
 npm test
 ```
-Runs 108 tests across 12 test suites covering schedule migration, Schedule Snapshot sharing and Read-Only Mode, prerequisite/corequisite validation, requirement waivers, transfer courses, course equivalency articulation, dynamic catalog filtering, inline editing, moving, deletion, and fractional credit handling.
+Runs 125 tests across 14 test files covering **Degree Audit** evaluation, **Degree Program** drawer & overrides, **Schedule Snapshot** v2 sharing and Read-Only Mode, schedule migration, prerequisite/corequisite validation, requirement waivers, transfer courses, course equivalency articulation, dynamic catalog filtering, inline editing, moving, deletion, and fractional credit handling.
 
 ### Backend Tests (Jest & Supertest)
 ```bash
 cd server
 npm test
 ```
-Runs 49 comprehensive unit and integration tests covering scheduling immutability, schema compatibility, error handling, edge cases, whitespace handling, and boundary checks.
+Runs 177 comprehensive unit and integration tests across 9 test suites covering `Degree Program` endpoints, `Catalog Course` `attributes` validation/normalization, catalog requirement DNF validation, scheduling immutability, schema compatibility, error handling, edge cases, and boundary checks.
 
 ### Code Quality & Build Verification
 ```bash

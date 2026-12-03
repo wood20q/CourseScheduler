@@ -1,12 +1,15 @@
 const express = require('express');
 const cors = require('cors');
+const { DataTypes } = require('sequelize');
 const { sequelize, Course } = require('./db');
 const { addCourse, removeCourse, moveCourse } = require('./scheduleService');
 const initialCourses = require('./initialCourses');
+const degreePrograms = require('./degreePrograms');
 const {
     canonicalizeCode,
     isValidCourseCode,
     normalizeRequirements,
+    normalizeAttributes,
     findDependentCourses
 } = require('./courseUtils');
 
@@ -15,10 +18,19 @@ app.use(cors());
 app.use(express.json());
 
 let isDbInitialized = false;
-async function ensureDbInitialized() {
-    if (isDbInitialized) return;
+async function ensureDbInitialized({ forceCheck = false } = {}) {
+    if (isDbInitialized && !forceCheck) return;
     try {
         await sequelize.sync();
+        const queryInterface = sequelize.getQueryInterface();
+        const tableDesc = await queryInterface.describeTable('Courses');
+        if (!tableDesc.attributes) {
+            await queryInterface.addColumn('Courses', 'attributes', {
+                type: DataTypes.JSON,
+                allowNull: true,
+                defaultValue: []
+            });
+        }
         const count = await Course.count();
         if (count === 0) {
             await Course.bulkCreate(initialCourses);
@@ -28,10 +40,23 @@ async function ensureDbInitialized() {
         console.warn('Database auto-initialization error:', err.message);
     }
 }
+app.ensureDbInitialized = ensureDbInitialized;
 
 // Support both /api/health and /health
 app.get(['/api/health', '/health'], (req, res) => {
     res.json({ status: 'ok', time: new Date().toISOString() });
+});
+
+app.get(['/api/programs', '/programs'], (req, res) => {
+    res.json(degreePrograms);
+});
+
+app.get(['/api/programs/:id', '/programs/:id'], (req, res) => {
+    const program = degreePrograms.find(p => p.id === req.params.id);
+    if (!program) {
+        return res.status(404).json({ error: `Degree Program not found: ${req.params.id}` });
+    }
+    return res.json(program);
 });
 
 // Support both /api/courses and /courses (in case Vercel rewrites strip or retain /api prefix)
@@ -46,7 +71,8 @@ app.get(['/api/courses', '/courses'], async (req, res) => {
                 ...plain,
                 code: canonicalizeCode(plain.code),
                 prerequisites: normalizeRequirements(plain.prerequisites),
-                corequisites: normalizeRequirements(plain.corequisites)
+                corequisites: normalizeRequirements(plain.corequisites),
+                attributes: Array.isArray(plain.attributes) ? normalizeAttributes(plain.attributes) : []
             };
         });
         return res.json(standardized);
@@ -57,7 +83,8 @@ app.get(['/api/courses', '/courses'], async (req, res) => {
             ...c,
             code: canonicalizeCode(c.code),
             prerequisites: normalizeRequirements(c.prerequisites),
-            corequisites: normalizeRequirements(c.corequisites)
+            corequisites: normalizeRequirements(c.corequisites),
+            attributes: Array.isArray(c.attributes) ? normalizeAttributes(c.attributes) : []
         }));
         res.json(standardized);
     }
@@ -66,7 +93,7 @@ app.get(['/api/courses', '/courses'], async (req, res) => {
 app.post(['/api/courses', '/courses'], async (req, res) => {
     try {
         await ensureDbInitialized();
-        const { code, name, credits, description, prerequisites, corequisites } = req.body || {};
+        const { code, name, credits, description, prerequisites, corequisites, attributes } = req.body || {};
 
         if (!code || typeof code !== 'string' || !isValidCourseCode(code)) {
             return res.status(400).json({ error: 'Course code is required and must be a valid alphanumeric identifier' });
@@ -95,6 +122,13 @@ app.post(['/api/courses', '/courses'], async (req, res) => {
             return res.status(400).json({ error: err.message });
         }
 
+        let normalizedAttributes;
+        try {
+            normalizedAttributes = normalizeAttributes(attributes);
+        } catch (err) {
+            return res.status(400).json({ error: err.message });
+        }
+
         const canonicalCode = canonicalizeCode(code);
 
         const existing = await Course.findOne({ where: { code: canonicalCode } });
@@ -108,7 +142,8 @@ app.post(['/api/courses', '/courses'], async (req, res) => {
             credits: numCredits,
             description: typeof description === 'string' ? description.trim() : (description || ''),
             prerequisites: normalizedPrerequisites,
-            corequisites: normalizedCorequisites
+            corequisites: normalizedCorequisites,
+            attributes: normalizedAttributes
         });
 
         res.status(201).json(newCourse);
@@ -139,7 +174,7 @@ app.put(['/api/courses/:id', '/courses/:id'], async (req, res) => {
             return res.status(404).json({ error: `Course not found: ${req.params.id}` });
         }
 
-        const { code, name, credits, description, prerequisites, corequisites } = req.body || {};
+        const { code, name, credits, description, prerequisites, corequisites, attributes } = req.body || {};
 
         let targetCode = course.code;
         if (code !== undefined) {
@@ -209,12 +244,22 @@ app.put(['/api/courses/:id', '/courses/:id'], async (req, res) => {
             }
         }
 
+        let targetAttributes = course.attributes || [];
+        if (attributes !== undefined) {
+            try {
+                targetAttributes = normalizeAttributes(attributes);
+            } catch (err) {
+                return res.status(400).json({ error: err.message });
+            }
+        }
+
         course.code = targetCode;
         course.name = targetName;
         course.credits = targetCredits;
         course.description = targetDescription;
         course.prerequisites = targetPrerequisites;
         course.corequisites = targetCorequisites;
+        course.attributes = targetAttributes;
 
         await course.save();
 

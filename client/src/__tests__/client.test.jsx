@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import App, { FALLBACK_CATALOG } from '../App';
+import App from '../App';
 import * as scheduleApi from '../services/scheduleApi';
 
 // Mock scheduleApi
 vi.mock('../services/scheduleApi', () => ({
   fetchCourses: vi.fn(),
+  fetchPrograms: vi.fn(),
   addCourseToSchedule: vi.fn(),
   removeCourseFromSchedule: vi.fn(),
   moveCourseInSchedule: vi.fn()
@@ -19,6 +20,7 @@ describe('App - Issue #10 Schedule Schema & Migration', () => {
       { code: 'CS101', name: 'Intro CS', credits: 3, description: 'Intro course' },
       { code: 'CS120', name: 'Programming II', credits: 4, description: 'Intermediate course' }
     ]);
+    scheduleApi.fetchPrograms.mockResolvedValue([]);
   });
 
   it('hydrates legacy 4x3 schedule from localStorage and calculates Total Credits', async () => {
@@ -143,10 +145,9 @@ describe('Catalog Requirements Schema Integration (Issue #27)', () => {
     expect(screen.queryByText('⚠️ Missing Req')).toBeNull();
   });
 
-  it('uses FALLBACK_CATALOG with embedded prerequisites and corequisites when API fails', async () => {
+  it('surfaces an explicit error banner when fetchCourses fails instead of falling back to FALLBACK_CATALOG', async () => {
     scheduleApi.fetchCourses.mockRejectedValue(new Error('Network error'));
 
-    // FALLBACK_CATALOG contains CS220 which requires CS120
     const initialSchedule = {
       transferCourses: [],
       years: [
@@ -160,30 +161,16 @@ describe('Catalog Requirements Schema Integration (Issue #27)', () => {
 
     render(<App />);
 
-    // CS220 without CS120 should flag missing requirements from FALLBACK_CATALOG definition
-    expect(await screen.findByText('⚠️ Missing Req')).toBeInTheDocument();
+    expect(await screen.findByText(/Network error/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(screen.queryByText('⚠️ Missing Req')).toBeNull();
   });
 
-  it('defines prerequisites and corequisites directly on catalog courses without hardcoded CATALOG_REQUIREMENTS', () => {
-    expect(FALLBACK_CATALOG).toBeDefined();
-    for (const course of FALLBACK_CATALOG) {
-      expect(Array.isArray(course.prerequisites)).toBe(true);
-      expect(Array.isArray(course.corequisites)).toBe(true);
-    }
-    const cs220 = FALLBACK_CATALOG.find(c => c.code === 'CS220');
-    expect(cs220.prerequisites).toEqual([['CS120']]);
-    expect(cs220.corequisites).toEqual([]);
+  it('surfaces an explicit error banner when fetchPrograms fails', async () => {
+    scheduleApi.fetchPrograms.mockRejectedValue(new Error('Programs unavailable'));
 
-    const cs350 = FALLBACK_CATALOG.find(c => c.code === 'CS350');
-    expect(cs350.prerequisites).toEqual([['CS220', 'CS240']]);
-    expect(cs350.corequisites).toEqual([]);
+    render(<App />);
 
-    const cs240 = FALLBACK_CATALOG.find(c => c.code === 'CS240');
-    expect(cs240.prerequisites).toEqual([['CS120']]);
-    expect(cs240.corequisites).toEqual([]);
-
-    const phys200 = FALLBACK_CATALOG.find(c => c.code === 'PHYS200');
-    expect(phys200.prerequisites).toEqual([]);
-    expect(phys200.corequisites).toEqual([['MATH101']]);
+    expect(await screen.findByText(/Programs unavailable/i)).toBeInTheDocument();
   });
 });
