@@ -7,6 +7,12 @@ import ImportExportDialog from './components/ImportExportDialog'
 import TransferCreditsSection from './components/TransferCreditsSection'
 import AddTransferCourseDialog from './components/AddTransferCourseDialog'
 import RequirementInspectorModal from './components/RequirementInspectorModal'
+import PrototypeSwitcher from './prototype/PrototypeSwitcher'
+import VariantA from './prototype/VariantA'
+import VariantB from './prototype/VariantB'
+import VariantC from './prototype/VariantC'
+import VariantD from './prototype/VariantD'
+import { enrichPrototypeCatalog, evaluatePrototypeAudit } from './prototype/prototypeData'
 import { 
   addCourseToSchedule as apiAddCourse, 
   removeCourseFromSchedule as apiRemoveCourse, 
@@ -209,102 +215,96 @@ function App() {
     })
   }, [displayedSchedule.years, validationResult.diagnosticsMap])
 
+  // PROTOTYPE STATE (#43): variant switcher + in-memory degree selection/overrides
+  const [variant, setVariant] = useState(() => {
+    const params = new URLSearchParams(window.location.search)
+    const v = (params.get('variant') || 'A').toUpperCase()
+    return ['A', 'B', 'C', 'D'].includes(v) ? v : 'A'
+  })
+  const [selectedProgramIds, setSelectedProgramIds] = useState(['gened-core', 'cs-major'])
+  const [degreeOverrides, setDegreeOverrides] = useState([])
+
+  const handleChangeVariant = (nextVariant) => {
+    setVariant(nextVariant)
+    const url = new URL(window.location.href)
+    url.searchParams.set('variant', nextVariant)
+    window.history.replaceState({}, '', url.toString())
+  }
+
+  const handleToggleProgram = whenEditable((programId) => {
+    setSelectedProgramIds((prev) =>
+      prev.includes(programId) ? prev.filter((id) => id !== programId) : [...prev, programId]
+    )
+  })
+
+  const handleToggleWaiveGroup = whenEditable((programId, groupId) => {
+    setDegreeOverrides((prev) => {
+      const exists = prev.some((o) => o.programId === programId && o.groupId === groupId && o.type === 'waive')
+      if (exists) {
+        return prev.filter((o) => !(o.programId === programId && o.groupId === groupId && o.type === 'waive'))
+      }
+      return [...prev, { programId, groupId, type: 'waive' }]
+    })
+  })
+
+  const handleSubstituteCourse = whenEditable((programId, groupId, courseCode) => {
+    setDegreeOverrides((prev) => [
+      ...prev,
+      { programId, groupId, type: 'substitute', courseCode },
+    ])
+  })
+
+  const prototypeCatalog = useMemo(() => enrichPrototypeCatalog(catalogWithRules), [catalogWithRules])
+  const prototypeAudit = useMemo(
+    () => evaluatePrototypeAudit(displayedSchedule, selectedProgramIds, degreeOverrides, prototypeCatalog),
+    [displayedSchedule, selectedProgramIds, degreeOverrides, prototypeCatalog]
+  )
+
+  const readOnlyBanner = isReadOnly ? (
+    <div className="readOnlyBanner" role="status">
+      <span>
+        Viewing <strong>Read-Only</strong> Schedule Snapshot: <strong>{displayedStudentName}</strong>
+      </span>
+      <div className="readOnlyBannerActions">
+        <button type="button" className="btn-submit" onClick={handleAdoptReadOnlySnapshot}>
+          Import as My Schedule
+        </button>
+        <button type="button" className="btn-close" onClick={() => setReadOnlySnapshot(null)}>
+          Exit Read-Only
+        </button>
+      </div>
+    </div>
+  ) : null
+
+  const variantProps = {
+    audit: prototypeAudit,
+    selectedProgramIds,
+    onToggleProgram: handleToggleProgram,
+    onToggleWaiveGroup: handleToggleWaiveGroup,
+    onSubstituteCourse: handleSubstituteCourse,
+    displayedSchedule,
+    enrichedYears,
+    allScheduledCourses,
+    catalog: prototypeCatalog,
+    totalCredits: calculateTotalCredits(displayedSchedule),
+    displayedStudentName,
+    setStudentName,
+    isReadOnly,
+    onOpenIO: () => setIsIODialogOpen(true),
+    onSelectCourse: openAddCourseDialog,
+    onOpenAddTransfer: openAddTransferDialog,
+    onCourseClick: (course, location) => setManagedCourse({ ...course, currentTerm: location }),
+    onInspectRequirement: (course, validation) => setInspectedRequirement({ course, validation }),
+    readOnlyBanner,
+  }
+
   return (
-    <div className="app-container">
-      <nav className="top-nav">
-        <h1>Course Scheduler</h1>
-        <p>Total Credits: {calculateTotalCredits(displayedSchedule)}</p>
-        <div className="navUserSection">
-          <label htmlFor="studentNameInput" className="studentNameLabel">
-            Student Name:
-          </label>
-          <input
-            id="studentNameInput"
-            type="text"
-            className="studentNameInput"
-            value={displayedStudentName}
-            disabled={isReadOnly}
-            onChange={(e) => setStudentName(e.target.value)}
-            placeholder="Student Name"
-          />
-          <button 
-            type="button" 
-            className="btn-schedule-io" 
-            onClick={() => setIsIODialogOpen(true)}
-          >
-            Import / Export
-          </button>
-        </div>
-      </nav>
-      {isReadOnly && (
-        <div className="readOnlyBanner" role="status">
-          <span>
-            Viewing <strong>Read-Only</strong> Schedule Snapshot: <strong>{displayedStudentName}</strong>
-          </span>
-          <div className="readOnlyBannerActions">
-            <button
-              type="button"
-              className="btn-submit"
-              onClick={handleAdoptReadOnlySnapshot}
-            >
-              Import as My Schedule
-            </button>
-            <button
-              type="button"
-              className="btn-close"
-              onClick={() => setReadOnlySnapshot(null)}
-            >
-              Exit Read-Only
-            </button>
-          </div>
-        </div>
-      )}
-      <main className="main-container">
-        <div className="availableCourses">
-          {isLoading ? (
-            <p>Loading Courses...</p>
-          ) : fetchError ? (
-            <div className="noCoursesFound" style={{ padding: '1em', textAlign: 'center' }}>
-              <p style={{ color: 'var(--red)', marginBottom: '0.8em' }}>{fetchError}</p>
-              <button 
-                type="button" 
-                className="btn-submit" 
-                onClick={loadCourses}
-                style={{ width: 'auto', padding: '0.4em 1.2em' }}
-              >
-                Retry
-              </button>
-            </div>
-          ) : (
-            <AvailableCourses 
-              onSelectCourse={openAddCourseDialog} 
-              onOpenAddTransferCourse={openAddTransferDialog}
-              courseList={catalogWithRules} 
-              schedule={allScheduledCourses}
-              isReadOnly={isReadOnly}
-            />
-          )}
-        </div>
-        <div className="scheduleWrapper">
-          <TransferCreditsSection 
-            transferCourses={displayedSchedule.transferCourses || []} 
-            onAddClick={openAddTransferDialog}
-            onCourseClick={(course, location) => setManagedCourse({ ...course, currentTerm: location })}
-            isReadOnly={isReadOnly}
-          />
-          <div className="scheduleArea">
-            {enrichedYears.map((year, i) => (
-              <Year 
-                key={i} 
-                yearNumber={i + 1} 
-                yearList={year} 
-                onCourseClick={(course, termList) => setManagedCourse({ ...course, currentTerm: termList })}
-                onInspectRequirement={(course, validation) => setInspectedRequirement({ course, validation })}
-              />
-            ))}
-          </div>
-        </div>
-      </main>
+    <>
+      {variant === 'A' && <VariantA {...variantProps} />}
+      {variant === 'B' && <VariantB {...variantProps} />}
+      {variant === 'C' && <VariantC {...variantProps} />}
+      {variant === 'D' && <VariantD {...variantProps} />}
+      <PrototypeSwitcher current={variant} onChange={handleChangeVariant} />
       {selectedCourse && !isReadOnly && (
         <AddCourseDialog
           course={selectedCourse}
@@ -355,7 +355,7 @@ function App() {
           onToggleWaiver={isReadOnly ? undefined : handleToggleWaiver}
         />
       )}
-    </div>
+    </>
   )
 }
 
