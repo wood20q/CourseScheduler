@@ -148,20 +148,40 @@ function DegreeAuditDrawer({
                       {group.type === 'all_of' && Array.isArray(group.slots) && (
                         <div className="allOfSlotsList">
                           {group.slots.map((slot) => {
-                            const quickAddTarget = !isReadOnly && slot.status === 'remaining'
-                              ? slot.options.map((opt) => catalogByCode.get(opt)).find(Boolean)
-                              : null;
+                            const quickAddTargets = !isReadOnly && slot.status === 'remaining'
+                              ? slot.options.map((opt) => catalogByCode.get(opt)).filter(Boolean)
+                              : [];
                             return (
                               <div key={slot.label} className={`allOfSlot ${slot.status}`}>
                                 <span>{slot.label}</span>
                                 <span className="slotActions">
-                                  {quickAddTarget && onQuickAddCourse && (
+                                  {quickAddTargets.map((target) =>
+                                    onQuickAddCourse ? (
+                                      <button
+                                        key={target.code}
+                                        type="button"
+                                        className="btn-quick-add-course"
+                                        onClick={() => onQuickAddCourse(target)}
+                                      >
+                                        + {target.code}
+                                      </button>
+                                    ) : null
+                                  )}
+                                  {!isReadOnly && slot.status === 'remaining' && onAddOverride && (
                                     <button
                                       type="button"
-                                      className="btn-quick-add-course"
-                                      onClick={() => onQuickAddCourse(quickAddTarget)}
+                                      className="btn-waive-slot"
+                                      aria-label={`Waive ${slot.options[0]}`}
+                                      onClick={() =>
+                                        onAddOverride({
+                                          programId: program.id,
+                                          groupId: group.id,
+                                          action: 'waive',
+                                          targetCode: slot.options[0]
+                                        })
+                                      }
                                     >
-                                      + {quickAddTarget.code}
+                                      Waive
                                     </button>
                                   )}
                                   <span className="slotStatusLabel">

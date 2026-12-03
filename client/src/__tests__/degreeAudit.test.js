@@ -177,7 +177,7 @@ describe('Degree Audit Evaluation Engine (Ticket #48)', () => {
   it('still counts scheduled courses that have Unsatisfied Requirement Flags or Requirement Waivers', () => {
     const schedule = createEmptySchedule();
     schedule.degreePrograms = ['cs-minor'];
-    // CS220 scheduled without CS120 (unsatisfied prereq) + CS240 + CS310
+    // CS220 scheduled without CS120 (Unsatisfied Requirement Flag) + CS240 + CS310
     schedule.years[0][0] = [
       { code: 'CS220', name: 'Data Structures', credits: 1, isWaived: false },
       { code: 'CS240', name: 'Cybersecurity', credits: 1 },

@@ -177,7 +177,7 @@ function evaluateAllOfGroup(group, pool, overrides, programConsumed, crossProgra
 
     const subMatch = options
       .map((opt) => findSubstituteForGroup(pool, overrides, group, programConsumed, crossProgramConsumed, opt))
-      .find(Boolean);
+      .find(Boolean) || findSubstituteForGroup(pool, overrides, group, programConsumed, crossProgramConsumed, null);
 
     if (subMatch) {
       programConsumed.add(subMatch.entry.key);

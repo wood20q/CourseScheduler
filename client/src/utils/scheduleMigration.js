@@ -143,21 +143,6 @@ export function validateSchedule(data) {
         }
       }
     }
-    if (data.degreePrograms !== undefined) {
-      if (!Array.isArray(data.degreePrograms) || !data.degreePrograms.every((id) => typeof id === 'string')) {
-        return "Invalid format: degreePrograms must be a list of program IDs.";
-      }
-    }
-    if (data.degreeOverrides !== undefined) {
-      if (!Array.isArray(data.degreeOverrides)) {
-        return "Invalid format: degreeOverrides must be a list of override records.";
-      }
-      for (const ov of data.degreeOverrides) {
-        if (!ov || typeof ov !== 'object' || !ov.programId || !ov.groupId || !['waive', 'substitute'].includes(ov.action)) {
-          return "Invalid format: each degreeOverride requires programId, groupId, and action ('waive' or 'substitute').";
-        }
-      }
-    }
     return null;
   }
 

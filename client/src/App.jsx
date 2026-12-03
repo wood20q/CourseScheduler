@@ -191,7 +191,12 @@ function App() {
   const handleAddCourse = whenEditable(async (termList, course) => {
     try {
       const updatedSchedule = await apiAddCourse(termList, course, schedule)
-      setSchedule(updatedSchedule)
+      setSchedule((prev) => ({
+        ...prev,
+        ...updatedSchedule,
+        degreePrograms: updatedSchedule.degreePrograms ?? prev.degreePrograms ?? [],
+        degreeOverrides: updatedSchedule.degreeOverrides ?? prev.degreeOverrides ?? []
+      }))
     } catch (error) {
       alert(`Could not add course: ${error.message}`)
     }
@@ -220,6 +225,7 @@ function App() {
   const handleUpdateCourse = whenEditable((updatedCourse) => {
     const cleanCode = updatedCourse.code.toLowerCase().trim()
     setSchedule((prev) => ({
+      ...prev,
       transferCourses: (prev.transferCourses || []).map((c) =>
         c.code.toLowerCase().trim() === cleanCode ? { ...c, ...updatedCourse } : c
       ),
@@ -251,7 +257,9 @@ function App() {
   })
 
   const handleResetSchedule = whenEditable(() => {
-    setSchedule(createEmptySchedule())
+    const defaultGened = degreeProgramsCatalog.find((p) => p.type === 'gened')
+    const empty = createEmptySchedule()
+    setSchedule(defaultGened ? { ...empty, degreePrograms: [defaultGened.id] } : empty)
   })
 
   const handleAddTransferCourse = whenEditable((targetLocation, newCourse) => {
