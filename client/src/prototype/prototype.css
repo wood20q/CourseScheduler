@@ -1,0 +1,582 @@
+/* PROTOTYPE ONLY — Requirement Satisfaction Badge UI variants (#59) */
+
+/* ==========================================================================
+   Floating Prototype Switcher & Tooltip Portal
+   ========================================================================== */
+
+.prototype-switcher {
+  position: fixed;
+  bottom: 0.85rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.38rem 0.75rem;
+  border-radius: 999px;
+  background: #11111b;
+  color: #cdd6f4;
+  border: 2px solid var(--mauve);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.58);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.prototype-switcher-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--surface2);
+  background: var(--surface0);
+  color: var(--text);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+}
+
+.prototype-switcher-btn:hover {
+  background: var(--mauve);
+  color: var(--crust);
+  border-color: var(--mauve);
+}
+
+.prototype-switcher-label {
+  min-width: 190px;
+  text-align: center;
+}
+
+.prototype-switcher-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--surface2);
+}
+
+.prototype-demo-toggle {
+  border: 1px solid var(--surface2);
+  background: var(--surface0);
+  color: var(--subtext1);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.prototype-demo-toggle.active {
+  border-color: var(--teal);
+  background: rgba(148, 226, 213, 0.18);
+  color: var(--teal);
+}
+
+.prototype-demo-toggle:hover {
+  filter: brightness(1.12);
+}
+
+/* Fixed Portal Tooltip (never clipped by overflow: hidden) */
+.proto-floating-tooltip {
+  position: fixed;
+  transform: translate(-50%, -100%);
+  z-index: 10050;
+  pointer-events: none;
+  background: var(--crust);
+  color: var(--text);
+  border: 1px solid var(--surface2);
+  border-radius: 10px;
+  padding: 0.45rem 0.65rem;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  max-width: 300px;
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.proto-tooltip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.proto-tooltip-heading {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--subtext0);
+  font-weight: 700;
+}
+
+.proto-tooltip-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.proto-tooltip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 0.32em;
+  flex-shrink: 0;
+}
+
+.proto-tooltip-groups {
+  color: var(--subtext1);
+}
+
+/* ==========================================================================
+   Shared Full-Card Base (Catalog & Transfer Cards)
+   ========================================================================== */
+
+.proto-card.proto-surface-catalog,
+.proto-card.proto-surface-transfer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.42em;
+}
+
+.proto-card.proto-surface-catalog .courseHeader,
+.proto-card.proto-surface-transfer .courseHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5em;
+}
+
+.proto-card.proto-surface-catalog .name,
+.proto-card.proto-surface-transfer .name {
+  font-size: 1.15em;
+  line-height: 1.25;
+}
+
+.proto-card.proto-surface-catalog .code,
+.proto-card.proto-surface-transfer .code {
+  font-size: 1.02em;
+  color: var(--text);
+}
+
+.proto-card.proto-surface-catalog .credits,
+.proto-card.proto-surface-transfer .credits {
+  font-size: 0.88em;
+  color: var(--subtext1);
+}
+
+.proto-card.proto-surface-catalog .description,
+.proto-card.proto-surface-transfer .description {
+  font-size: 0.88em;
+  color: var(--subtext1);
+  line-height: 1.35;
+}
+
+.transferCourseGrid .proto-card.proto-surface-transfer {
+  flex: 1 1 255px;
+  max-width: 340px;
+  margin-top: 0;
+}
+
+/* ==========================================================================
+   VARIANT A & VARIANT E: Inline Abbreviated Pills (+ Right Color Rail in E)
+   ========================================================================== */
+
+.scheduleArea .proto-card-A.proto-surface-term,
+.scheduleArea .proto-card-E.proto-surface-term {
+  gap: 0.35em;
+}
+
+.scheduleArea .proto-card-E.proto-surface-term {
+  position: relative;
+  padding-right: 0.95em !important;
+}
+
+.scheduleArea .proto-card-A.proto-surface-term > .proto-badges-A,
+.scheduleArea .proto-card-E.proto-surface-term > .proto-badges-A {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.22rem;
+  flex-shrink: 0;
+}
+
+.scheduleArea .proto-card-E.proto-surface-term > .proto-C-rail {
+  display: flex !important;
+  flex-direction: column;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 4px;
+}
+
+.proto-badges-A {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.proto-pill-A {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  background-color: rgba(var(--badge-rgb), 0.16);
+  color: var(--badge-color);
+  border: 1px solid rgba(var(--badge-rgb), 0.55);
+  white-space: nowrap;
+  cursor: default;
+}
+
+.proto-pill-A.proto-pill-overflow {
+  background-color: var(--surface1);
+  color: var(--subtext1);
+  border-color: var(--surface2);
+}
+
+/* ==========================================================================
+   VARIANT B: Two-Row Term Tray + Dedicated Full-Card Footer
+   ========================================================================== */
+
+.scheduleArea .proto-card-B.proto-surface-term {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 0.32rem !important;
+  min-height: 42px;
+  padding: 0.42em 0.65em !important;
+}
+
+.scheduleArea .proto-card-B.proto-surface-term > .proto-B-top-row {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  width: 100%;
+}
+
+.proto-B-top-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.proto-B-credits {
+  font-size: 0.84em;
+  color: var(--subtext0);
+  white-space: nowrap;
+}
+
+.scheduleArea .proto-card-B.proto-surface-term > .proto-B-tray {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding-top: 0.28rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.proto-B-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.proto-pill-B {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.48rem;
+  border-radius: 6px;
+  font-size: 0.69rem;
+  font-weight: 600;
+  background-color: rgba(var(--badge-rgb), 0.14);
+  color: var(--badge-color);
+  border: 1px solid rgba(var(--badge-rgb), 0.45);
+  white-space: nowrap;
+  cursor: default;
+}
+
+.proto-B-footer {
+  margin-top: 0.25rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--surface1);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.proto-B-footer-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--subtext0);
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   VARIANT C: Color Dots & Legend (Zero-Text Term Dots + Right Rail + Swatches)
+   ========================================================================== */
+
+.proto-C-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+  padding: 0.45rem 0.6rem;
+  margin-bottom: 0.55rem;
+  border-radius: 10px;
+  background: var(--mantle);
+  border: 1px solid var(--surface1);
+  font-size: 0.75rem;
+  color: var(--subtext1);
+}
+
+.proto-C-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.proto-C-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.navProgramChip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 0.35rem;
+  vertical-align: middle;
+}
+
+.scheduleArea .proto-card-C.proto-surface-term {
+  position: relative;
+  padding-right: 0.95em !important;
+}
+
+.scheduleArea .proto-card-C.proto-surface-term > .proto-C-right {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.proto-C-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.15rem 0.3rem;
+  border-radius: 999px;
+  background: var(--mantle);
+  border: 1px solid var(--surface1);
+  cursor: default;
+}
+
+.proto-C-credits {
+  font-size: 0.85em;
+  color: var(--subtext0);
+  white-space: nowrap;
+}
+
+.scheduleArea .proto-card-C.proto-surface-term > .proto-C-rail {
+  display: flex !important;
+  flex-direction: column;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 4px;
+}
+
+.proto-C-rail-seg {
+  flex: 1;
+}
+
+.proto-C-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.55rem;
+}
+
+.proto-C-swatch-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--subtext1);
+  cursor: default;
+}
+
+/* ==========================================================================
+   VARIANT D: Program + Group Context Chips (Core Solid vs Elective Dashed)
+   ========================================================================== */
+
+.proto-D-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.35rem 0.6rem;
+  margin-bottom: 0.55rem;
+  border-radius: 8px;
+  background: var(--mantle);
+  border: 1px solid var(--surface1);
+  font-size: 0.73rem;
+  color: var(--subtext1);
+}
+
+.proto-D-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.proto-D-kind-mark {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.proto-D-kind-mark.core {
+  background-color: var(--badge-color, var(--mauve));
+}
+
+.proto-D-kind-mark.elective {
+  border: 1.5px solid var(--badge-color, var(--teal));
+  background: transparent;
+}
+
+.scheduleArea .proto-card-D.proto-surface-term {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 0.3rem !important;
+  padding: 0.42em 0.65em !important;
+}
+
+.scheduleArea .proto-card-D.proto-surface-term > .proto-D-header {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  width: 100%;
+}
+
+.proto-D-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.proto-D-credits {
+  font-size: 0.82em;
+  color: var(--subtext0);
+}
+
+.scheduleArea .proto-card-D.proto-surface-term > .proto-D-chips {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 0.24rem;
+}
+
+.proto-chip-D {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 5px;
+  font-size: 0.66rem;
+  line-height: 1.2;
+  color: var(--badge-color);
+  white-space: nowrap;
+  cursor: default;
+}
+
+.proto-chip-D.core {
+  background-color: rgba(var(--badge-rgb), 0.18);
+  border: 1px solid rgba(var(--badge-rgb), 0.6);
+  font-weight: 700;
+}
+
+.proto-chip-D.elective {
+  background-color: rgba(var(--badge-rgb), 0.06);
+  border: 1px dashed rgba(var(--badge-rgb), 0.55);
+  font-weight: 500;
+}
+
+.proto-D-sep {
+  opacity: 0.6;
+}
+
+.proto-D-group {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.proto-D-panel {
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 10px;
+  background: var(--mantle);
+  border: 1px solid var(--surface1);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.proto-D-panel-title {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--subtext0);
+  font-weight: 700;
+}
+
+.proto-D-panel-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.proto-D-panel-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.24rem 0.45rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  color: var(--text);
+}
+
+.proto-D-panel-chip.core {
+  background: rgba(var(--badge-rgb), 0.12);
+  border: 1px solid rgba(var(--badge-rgb), 0.45);
+}
+
+.proto-D-panel-chip.elective {
+  background: rgba(var(--badge-rgb), 0.04);
+  border: 1px dashed rgba(var(--badge-rgb), 0.45);
+}
+
+.proto-D-panel-chip strong {
+  color: var(--badge-color);
+  white-space: nowrap;
+}
+
+.proto-D-panel-group {
+  color: var(--subtext1);
+  font-size: 0.72rem;
+  margin-left: auto;
+  text-align: right;
+}

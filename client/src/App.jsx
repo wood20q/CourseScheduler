@@ -1,13 +1,18 @@
 import { useEffect, useState, useMemo } from 'react'
-import Year from './components/Year'
-import AvailableCourses from './components/AvailableCourses'
 import AddCourseDialog from './components/AddCourseDialog'
 import ManageCourseDialog from './components/ManageCourseDialog'
 import ImportExportDialog from './components/ImportExportDialog'
-import TransferCreditsSection from './components/TransferCreditsSection'
 import AddTransferCourseDialog from './components/AddTransferCourseDialog'
 import RequirementInspectorModal from './components/RequirementInspectorModal'
-import DegreeAuditDrawer from './components/DegreeAuditDrawer'
+import PrototypeSwitcher from './prototype/PrototypeSwitcher'
+import PrototypeMainContent from './prototype/PrototypeMainContent'
+import {
+  PROTOTYPE_VARIANTS,
+  buildDemoSchedule,
+  computeScheduleBadgeMap,
+  computeCatalogEligibilityMap,
+  getProgramMeta,
+} from './prototype/badgeAttribution'
 import { 
   addCourseToSchedule as apiAddCourse, 
   removeCourseFromSchedule as apiRemoveCourse, 
@@ -54,6 +59,35 @@ function App() {
   const [isAddTransferOpen, setIsAddTransferOpen] = useState(false)
   const [isAuditDrawerOpen, setIsAuditDrawerOpen] = useState(false)
   const [expandedProgramId, setExpandedProgramId] = useState(null)
+
+  /* PROTOTYPE ONLY — Variant & Demo Schedule state (#59) */
+  const validVariantKeys = useMemo(() => new Set(PROTOTYPE_VARIANTS.map((v) => v.key)), [])
+  const [variant, setVariant] = useState(() => {
+    const param = new URLSearchParams(window.location.search).get('variant')
+    const upper = param ? param.toUpperCase() : ''
+    return PROTOTYPE_VARIANTS.some((v) => v.key === upper) ? upper : 'A'
+  })
+  const [useDemoData, setUseDemoData] = useState(true)
+  const [demoSchedule, setDemoSchedule] = useState(null)
+
+  const handleVariantChange = (nextVariant) => {
+    if (!validVariantKeys.has(nextVariant)) return
+    setVariant(nextVariant)
+    const url = new URL(window.location.href)
+    url.searchParams.set('variant', nextVariant)
+    window.history.replaceState({}, '', url.toString())
+  }
+
+  useEffect(() => {
+    const onPopState = () => {
+      const param = new URLSearchParams(window.location.search).get('variant')
+      if (param && validVariantKeys.has(param.toUpperCase())) {
+        setVariant(param.toUpperCase())
+      }
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [validVariantKeys])
 
   const {
     setStudentName,
@@ -130,19 +164,42 @@ function App() {
     }))
   }, [availCourses])
 
+  /* PROTOTYPE ONLY — Derive hydrated demo schedule without effect */
+  const resolvedDemoSchedule = useMemo(() => {
+    return demoSchedule ?? buildDemoSchedule(catalogWithRules)
+  }, [demoSchedule, catalogWithRules])
+
+  const effectiveSchedule = !isReadOnly && useDemoData ? resolvedDemoSchedule : displayedSchedule
+  const setActiveSchedule = !isReadOnly && useDemoData
+    ? (updater) => {
+        setDemoSchedule((prev) => {
+          const base = prev ?? buildDemoSchedule(catalogWithRules)
+          return typeof updater === 'function' ? updater(base) : updater
+        })
+      }
+    : setSchedule
+
   // Real-time schedule validation
   const validationResult = useMemo(() => {
-    return validateSchedule(displayedSchedule, catalogWithRules)
-  }, [displayedSchedule, catalogWithRules])
+    return validateSchedule(effectiveSchedule, catalogWithRules)
+  }, [effectiveSchedule, catalogWithRules])
 
   // Real-time Degree Audit evaluation
   const degreeAudit = useMemo(() => {
     return evaluateDegreeAudit({
-      schedule: displayedSchedule,
+      schedule: effectiveSchedule,
       programsCatalog: degreeProgramsCatalog,
       catalogCourses: catalogWithRules
     })
-  }, [displayedSchedule, degreeProgramsCatalog, catalogWithRules])
+  }, [effectiveSchedule, degreeProgramsCatalog, catalogWithRules])
+
+  const scheduleBadgeMap = useMemo(() => {
+    return computeScheduleBadgeMap(effectiveSchedule, degreeAudit)
+  }, [effectiveSchedule, degreeAudit])
+
+  const catalogBadgeMap = useMemo(() => {
+    return computeCatalogEligibilityMap(degreeAudit, degreeProgramsCatalog, catalogWithRules)
+  }, [degreeAudit, degreeProgramsCatalog, catalogWithRules])
 
   const neededCourseCodes = useMemo(() => {
     return getNeededCourseCodesForAudit(degreeAudit, degreeProgramsCatalog, catalogWithRules)
@@ -157,7 +214,7 @@ function App() {
 
   const handleToggleProgram = whenEditable((programId) => {
     const defaultGened = degreeProgramsCatalog.find((p) => p.type === 'gened')
-    setSchedule((prev) => {
+    setActiveSchedule((prev) => {
       const current = Array.isArray(prev.degreePrograms) ? prev.degreePrograms : []
       if (current.includes(programId)) {
         if (defaultGened && programId === defaultGened.id) return prev
@@ -168,7 +225,7 @@ function App() {
   })
 
   const handleAddDegreeOverride = whenEditable((overrideData) => {
-    setSchedule((prev) => {
+    setActiveSchedule((prev) => {
       const existing = Array.isArray(prev.degreeOverrides) ? prev.degreeOverrides : []
       const id = `ov-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
       return {
@@ -179,7 +236,7 @@ function App() {
   })
 
   const handleRemoveDegreeOverride = whenEditable((overrideId) => {
-    setSchedule((prev) => ({
+    setActiveSchedule((prev) => ({
       ...prev,
       degreeOverrides: (prev.degreeOverrides || []).filter((o) => o.id !== overrideId)
     }))
@@ -190,8 +247,8 @@ function App() {
 
   const handleAddCourse = whenEditable(async (termList, course) => {
     try {
-      const updatedSchedule = await apiAddCourse(termList, course, schedule)
-      setSchedule((prev) => ({
+      const updatedSchedule = await apiAddCourse(termList, course, effectiveSchedule)
+      setActiveSchedule((prev) => ({
         ...prev,
         ...updatedSchedule,
         degreePrograms: updatedSchedule.degreePrograms ?? prev.degreePrograms ?? [],
@@ -203,20 +260,20 @@ function App() {
   })
 
   const handleRemoveCourse = whenEditable(async (code) => {
-    setSchedule((prev) => removeCourseFromSchedule(prev, code))
+    setActiveSchedule((prev) => removeCourseFromSchedule(prev, code))
     setManagedCourse(null)
     try {
-      await apiRemoveCourse(code, schedule)
+      await apiRemoveCourse(code, effectiveSchedule)
     } catch {
       // client-side state already updated
     }
   })
 
   const handleMoveCourse = whenEditable(async (targetLocation, code) => {
-    setSchedule((prev) => moveCourseInSchedule(prev, code, targetLocation))
+    setActiveSchedule((prev) => moveCourseInSchedule(prev, code, targetLocation))
     setManagedCourse(null)
     try {
-      await apiMoveCourse(targetLocation, code, schedule)
+      await apiMoveCourse(targetLocation, code, effectiveSchedule)
     } catch {
       // client-side state already updated
     }
@@ -224,7 +281,7 @@ function App() {
 
   const handleUpdateCourse = whenEditable((updatedCourse) => {
     const cleanCode = updatedCourse.code.toLowerCase().trim()
-    setSchedule((prev) => ({
+    setActiveSchedule((prev) => ({
       ...prev,
       transferCourses: (prev.transferCourses || []).map((c) =>
         c.code.toLowerCase().trim() === cleanCode ? { ...c, ...updatedCourse } : c
@@ -242,7 +299,7 @@ function App() {
 
   const handleToggleWaiver = whenEditable((courseCode) => {
     const cleanCode = String(courseCode || '').trim().toUpperCase()
-    setSchedule((prev) => toggleCourseWaiver(prev, courseCode))
+    setActiveSchedule((prev) => toggleCourseWaiver(prev, courseCode))
     setManagedCourse((prev) => {
       if (!prev || String(prev.code || '').trim().toUpperCase() !== cleanCode) return prev
       return { ...prev, isWaived: !prev.isWaived }
@@ -259,18 +316,18 @@ function App() {
   const handleResetSchedule = whenEditable(() => {
     const defaultGened = degreeProgramsCatalog.find((p) => p.type === 'gened')
     const empty = createEmptySchedule()
-    setSchedule(defaultGened ? { ...empty, degreePrograms: [defaultGened.id] } : empty)
+    setActiveSchedule(defaultGened ? { ...empty, degreePrograms: [defaultGened.id] } : empty)
   })
 
   const handleAddTransferCourse = whenEditable((targetLocation, newCourse) => {
-    setSchedule((prev) => addCourseToSchedule(prev, newCourse, targetLocation))
+    setActiveSchedule((prev) => addCourseToSchedule(prev, newCourse, targetLocation))
   })
 
-  const allScheduledCourses = (displayedSchedule.transferCourses || []).concat((displayedSchedule.years || []).flat(2))
+  const allScheduledCourses = (effectiveSchedule.transferCourses || []).concat((effectiveSchedule.years || []).flat(2))
 
   // Enriched schedule for rendering with diagnostics
   const enrichedYears = useMemo(() => {
-    return (displayedSchedule.years || []).map((year, yIdx) => {
+    return (effectiveSchedule.years || []).map((year, yIdx) => {
       return year.map((term, tIdx) => {
         return term.map((course, cIdx) => {
           const diag = validationResult.diagnosticsMap.get(`term-${yIdx}-${tIdx}-${cIdx}`)
@@ -281,7 +338,7 @@ function App() {
         })
       })
     })
-  }, [displayedSchedule.years, validationResult.diagnosticsMap])
+  }, [effectiveSchedule.years, validationResult.diagnosticsMap])
 
   return (
     <div className="app-container">
@@ -290,21 +347,31 @@ function App() {
           <h1>Course Scheduler</h1>
         </div>
         <div className="navCenterSummary">
-          <p>Total Credits: {calculateTotalCredits(displayedSchedule)}</p>
+          <p>Total Credits: {calculateTotalCredits(effectiveSchedule)}</p>
           <div className="navProgramChips">
-            {degreeAudit.programs.map((prog) => (
-              <button
-                key={prog.id}
-                type="button"
-                className={`navProgramChip ${prog.status}`}
-                onClick={() => {
-                  setIsAuditDrawerOpen(true)
-                  setExpandedProgramId(prog.id)
-                }}
-              >
-                {prog.name} {prog.satisfiedGroupsCount}/{prog.totalGroupsCount}
-              </button>
-            ))}
+            {degreeAudit.programs.map((prog) => {
+              const meta = getProgramMeta(prog)
+              return (
+                <button
+                  key={prog.id}
+                  type="button"
+                  className={`navProgramChip ${prog.status}`}
+                  onClick={() => {
+                    setIsAuditDrawerOpen(true)
+                    setExpandedProgramId(prog.id)
+                  }}
+                >
+                  {variant === 'C' && (
+                    <span
+                      className="navProgramChip-dot"
+                      style={{ backgroundColor: meta.color }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  {prog.name} {prog.satisfiedGroupsCount}/{prog.totalGroupsCount}
+                </button>
+              )
+            })}
           </div>
           <button
             type="button"
@@ -373,76 +440,38 @@ function App() {
           </button>
         </div>
       )}
-      <main className={`main-container ${isAuditDrawerOpen ? 'with-audit-drawer' : ''}`}>
-        <div className="availableCourses">
-          {isLoading ? (
-            <p>Loading Courses...</p>
-          ) : fetchError ? (
-            <div className="noCoursesFound" style={{ padding: '1em', textAlign: 'center' }}>
-              <p style={{ color: 'var(--red)', marginBottom: '0.8em' }}>{fetchError}</p>
-              <button 
-                type="button" 
-                className="btn-submit" 
-                onClick={loadCatalogData}
-                style={{ width: 'auto', padding: '0.4em 1.2em' }}
-              >
-                Retry
-              </button>
-            </div>
-          ) : (
-            <AvailableCourses 
-              onSelectCourse={openAddCourseDialog} 
-              onOpenAddTransferCourse={openAddTransferDialog}
-              courseList={catalogWithRules} 
-              schedule={allScheduledCourses}
-              isReadOnly={isReadOnly}
-              neededCourseCodes={neededCourseCodes}
-              openGroupCount={openRequirementGroupCount}
-            />
-          )}
-        </div>
-        <div className="scheduleWrapper">
-          <TransferCreditsSection 
-            transferCourses={displayedSchedule.transferCourses || []} 
-            onAddClick={openAddTransferDialog}
-            onCourseClick={(course, location) => setManagedCourse({ ...course, currentTerm: location })}
-            isReadOnly={isReadOnly}
-          />
-          <div className="scheduleArea">
-            {enrichedYears.map((year, i) => (
-              <Year 
-                key={i} 
-                yearNumber={i + 1} 
-                yearList={year} 
-                onCourseClick={(course, termList) => setManagedCourse({ ...course, currentTerm: termList })}
-                onInspectRequirement={(course, validation) => setInspectedRequirement({ course, validation })}
-              />
-            ))}
-          </div>
-        </div>
-        {isAuditDrawerOpen && (
-          <DegreeAuditDrawer
-            audit={degreeAudit}
-            programsCatalog={degreeProgramsCatalog}
-            catalogCourses={catalogWithRules}
-            scheduledCourses={allScheduledCourses}
-            degreeOverrides={displayedSchedule.degreeOverrides || []}
-            selectedProgramIds={displayedSchedule.degreePrograms || []}
-            expandedProgramId={expandedProgramId}
-            onExpandProgram={setExpandedProgramId}
-            onToggleProgram={handleToggleProgram}
-            onQuickAddCourse={openAddCourseDialog}
-            onAddOverride={handleAddDegreeOverride}
-            onRemoveOverride={handleRemoveDegreeOverride}
-            onClose={() => setIsAuditDrawerOpen(false)}
-            isReadOnly={isReadOnly}
-          />
-        )}
-      </main>
+      <PrototypeMainContent
+        variant={variant}
+        isLoading={isLoading}
+        fetchError={fetchError}
+        loadCatalogData={loadCatalogData}
+        catalogWithRules={catalogWithRules}
+        allScheduledCourses={allScheduledCourses}
+        isReadOnly={isReadOnly}
+        neededCourseCodes={neededCourseCodes}
+        openRequirementGroupCount={openRequirementGroupCount}
+        openAddCourseDialog={openAddCourseDialog}
+        openAddTransferDialog={openAddTransferDialog}
+        displayedSchedule={effectiveSchedule}
+        enrichedYears={enrichedYears}
+        degreeAudit={degreeAudit}
+        degreeProgramsCatalog={degreeProgramsCatalog}
+        scheduleBadgeMap={scheduleBadgeMap}
+        catalogBadgeMap={catalogBadgeMap}
+        setManagedCourse={setManagedCourse}
+        setInspectedRequirement={setInspectedRequirement}
+        isAuditDrawerOpen={isAuditDrawerOpen}
+        expandedProgramId={expandedProgramId}
+        setExpandedProgramId={setExpandedProgramId}
+        handleToggleProgram={handleToggleProgram}
+        handleAddDegreeOverride={handleAddDegreeOverride}
+        handleRemoveDegreeOverride={handleRemoveDegreeOverride}
+        setIsAuditDrawerOpen={setIsAuditDrawerOpen}
+      />
       {selectedCourse && !isReadOnly && (
         <AddCourseDialog
           course={selectedCourse}
-          schedule={displayedSchedule}
+          schedule={effectiveSchedule}
           catalogCourses={catalogWithRules}
           onClose={() => setSelectedCourse(null)}
           onConfirm={handleAddCourse}
@@ -458,7 +487,7 @@ function App() {
       {managedCourse && (
         <ManageCourseDialog
           course={managedCourse}
-          schedule={displayedSchedule}
+          schedule={effectiveSchedule}
           catalogCourses={catalogWithRules}
           isReadOnly={isReadOnly}
           onClose={() => setManagedCourse(null)}
@@ -471,7 +500,7 @@ function App() {
       {isIODialogOpen && (
         <ImportExportDialog
           snapshot={{
-            schedule: displayedSchedule,
+            schedule: effectiveSchedule,
             studentName: exportStudentName
           }}
           isReadOnly={isReadOnly}
@@ -489,6 +518,12 @@ function App() {
           onToggleWaiver={isReadOnly ? undefined : handleToggleWaiver}
         />
       )}
+      <PrototypeSwitcher
+        current={variant}
+        onChange={handleVariantChange}
+        useDemoData={useDemoData}
+        onToggleDemoData={() => setUseDemoData((prev) => !prev)}
+      />
     </div>
   )
 }
