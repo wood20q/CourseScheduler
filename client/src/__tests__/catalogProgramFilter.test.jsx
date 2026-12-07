@@ -85,7 +85,7 @@ describe('Degree Program Filter Chips in AvailableCourses (Ticket #65)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Degree Audit/i }));
     fireEvent.click(await screen.findByRole('button', { name: /^Computer Science$/i }));
 
-    const chipBar = within(sidebar).getByRole('group', { name: /Filter by Degree Program/i });
+    const chipBar = await within(sidebar).findByRole('group', { name: /Filter by Degree Program/i });
     const chips = within(chipBar).getAllByRole('button');
     expect(chips.map((c) => c.textContent)).toEqual(['GenEd', 'CS Major']);
     chips.forEach((chip) => expect(chip).toHaveAttribute('aria-pressed', 'false'));
@@ -101,7 +101,7 @@ describe('Degree Program Filter Chips in AvailableCourses (Ticket #65)', () => {
     const { container } = render(<App />);
     await screen.findByRole('heading', { name: 'CS120' });
     const sidebar = getSidebar(container);
-    const chipBar = within(sidebar).getByRole('group', { name: /Filter by Degree Program/i });
+    const chipBar = await within(sidebar).findByRole('group', { name: /Filter by Degree Program/i });
 
     // No active chips -> all 5 unplaced courses visible
     expect(within(sidebar).getByRole('heading', { name: 'ENG200' })).toBeInTheDocument();
@@ -144,7 +144,7 @@ describe('Degree Program Filter Chips in AvailableCourses (Ticket #65)', () => {
     const { container } = render(<App />);
     await screen.findByRole('heading', { name: 'CS120' });
     const sidebar = getSidebar(container);
-    const chipBar = within(sidebar).getByRole('group', { name: /Filter by Degree Program/i });
+    const chipBar = await within(sidebar).findByRole('group', { name: /Filter by Degree Program/i });
 
     // Enable Needed for Degree
     fireEvent.click(within(sidebar).getByRole('button', { name: /Needed for Degree/i }));
@@ -174,7 +174,7 @@ describe('Degree Program Filter Chips in AvailableCourses (Ticket #65)', () => {
     const { container } = render(<App />);
     await screen.findByRole('heading', { name: 'CS120' });
     const sidebar = getSidebar(container);
-    const chipBar = within(sidebar).getByRole('group', { name: /Filter by Degree Program/i });
+    const chipBar = await within(sidebar).findByRole('group', { name: /Filter by Degree Program/i });
 
     // Activate CS Major chip
     fireEvent.click(within(chipBar).getByRole('button', { name: 'CS Major' }));
@@ -239,7 +239,7 @@ describe('Degree Program Filter Chips in AvailableCourses (Ticket #65)', () => {
     const { container } = render(<App />);
     await screen.findByRole('heading', { name: 'CS120' });
     const sidebar = getSidebar(container);
-    const chipBar = within(sidebar).getByRole('group', { name: /Filter by Degree Program/i });
+    const chipBar = await within(sidebar).findByRole('group', { name: /Filter by Degree Program/i });
 
     const csMajorChip = within(chipBar).getByRole('button', { name: 'CS Major' });
     const neededBtn = within(sidebar).getByRole('button', { name: /Needed for Degree/i });

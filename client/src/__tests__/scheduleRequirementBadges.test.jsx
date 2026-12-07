@@ -79,7 +79,7 @@ describe('Schedule Degree Audit Requirement Satisfaction Badges (Ticket #64)', (
     expect(cs120Card).not.toBeNull();
 
     // Up to 2 abbreviated pills (GE, CS) + +1 overflow pill
-    const gePill = within(cs120Card).getByRole('button', {
+    const gePill = await within(cs120Card).findByRole('button', {
       name: 'Satisfies General Education (GenEd): Quantitative Reasoning',
     });
     const csPill = within(cs120Card).getByRole('button', {
@@ -169,7 +169,7 @@ describe('Schedule Degree Audit Requirement Satisfaction Badges (Ticket #64)', (
 
     // Articulated transfer course AP-CS -> CS120 shows all 3 shortName pills (GenEd, CS Major, CS Minor), no +N, no rail
     const apCsCard = (await within(transferGrid).findByRole('heading', { name: 'AP-CS' })).closest('.course');
-    expect(within(apCsCard).getByRole('button', { name: 'Satisfies General Education (GenEd): Quantitative Reasoning' })).toHaveTextContent('GenEd');
+    expect(await within(apCsCard).findByRole('button', { name: 'Satisfies General Education (GenEd): Quantitative Reasoning' })).toHaveTextContent('GenEd');
     expect(within(apCsCard).getByRole('button', { name: 'Satisfies Computer Science (Major): CS Core' })).toHaveTextContent('CS Major');
     expect(within(apCsCard).getByRole('button', { name: 'Satisfies Computer Science Minor (Minor): Minor Core' })).toHaveTextContent('CS Minor');
     expect(within(apCsCard).queryByText(/^\+\d+$/)).toBeNull();
@@ -231,7 +231,7 @@ describe('Schedule Degree Audit Requirement Satisfaction Badges (Ticket #64)', (
 
     // Initially CS120 in Term 1 has GE + CS badges
     const cs120TermCard = (await within(scheduleArea).findByRole('heading', { name: 'CS120' })).closest('.course');
-    expect(within(cs120TermCard).getByRole('button', { name: 'Satisfies General Education (GenEd): Quantitative Reasoning' })).toBeInTheDocument();
+    expect(await within(cs120TermCard).findByRole('button', { name: 'Satisfies General Education (GenEd): Quantitative Reasoning' })).toBeInTheDocument();
 
     // Add CS240 to Term 2 via AvailableCourses Add Course dialog
     const availArea = container.querySelector('.availableCourses');

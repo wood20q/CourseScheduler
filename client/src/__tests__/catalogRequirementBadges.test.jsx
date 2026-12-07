@@ -71,7 +71,7 @@ describe('Static Catalog Requirement Satisfaction Badges (Ticket #63)', () => {
     expect(cs120Card).not.toBeNull();
 
     // All 3 matching programs render as <button type="button"> pills with shortName labels (no +N)
-    const genedPill = within(cs120Card).getByRole('button', {
+    const genedPill = await within(cs120Card).findByRole('button', {
       name: 'Eligible for General Education (GenEd): Quantitative Reasoning',
     });
     const csMajorPill = within(cs120Card).getByRole('button', {
@@ -151,7 +151,7 @@ describe('Static Catalog Requirement Satisfaction Badges (Ticket #63)', () => {
 
     const cs120Heading = await screen.findByRole('heading', { name: 'CS120' });
     const cs120Card = cs120Heading.closest('.course');
-    const pill = within(cs120Card).getByRole('button', {
+    const pill = await within(cs120Card).findByRole('button', {
       name: 'Eligible for Computer Science (Major): CS Core',
     });
 

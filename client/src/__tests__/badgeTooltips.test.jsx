@@ -78,7 +78,7 @@ describe('Requirement Satisfaction Badge Portal Tooltips (Ticket #66)', () => {
 
     const cs120Heading = await within(availArea).findByRole('heading', { name: 'CS120' });
     const cs120Card = cs120Heading.closest('.course');
-    const csMajorPill = within(cs120Card).getByRole('button', {
+    const csMajorPill = await within(cs120Card).findByRole('button', {
       name: 'Eligible for Computer Science (Major): CS Core',
     });
 
@@ -138,7 +138,7 @@ describe('Requirement Satisfaction Badge Portal Tooltips (Ticket #66)', () => {
 
     // Term card pill anchored via getBoundingClientRect()
     const termCs120Card = (await within(scheduleArea).findByRole('heading', { name: 'CS120' })).closest('.course');
-    const termGePill = within(termCs120Card).getByRole('button', {
+    const termGePill = await within(termCs120Card).findByRole('button', {
       name: 'Satisfies General Education (GenEd): Quantitative Reasoning',
     });
     vi.spyOn(termGePill, 'getBoundingClientRect').mockReturnValue({
@@ -246,7 +246,7 @@ describe('Requirement Satisfaction Badge Portal Tooltips (Ticket #66)', () => {
     const scheduleArea = container.querySelector('.scheduleArea');
     const cs240Card = (await within(scheduleArea).findByRole('heading', { name: 'CS240' })).closest('.course');
 
-    const overflowPill = within(cs240Card).getByRole('button', {
+    const overflowPill = await within(cs240Card).findByRole('button', {
       name: /2 more matching programs/i,
     });
     expect(overflowPill).toHaveTextContent('+2');
@@ -332,7 +332,7 @@ describe('Requirement Satisfaction Badge Portal Tooltips (Ticket #66)', () => {
 
       // 1. Escape on focused individual pill in AvailableCourses (CS220) dismisses tooltip and stops propagation
       const availCs220Card = (await within(availArea).findByRole('heading', { name: 'CS220' })).closest('.course');
-      const availPill = within(availCs220Card).getByRole('button', {
+      const availPill = await within(availCs220Card).findByRole('button', {
         name: 'Eligible for Computer Science (Major): CS Core',
       });
       fireEvent.focus(availPill);

@@ -81,7 +81,7 @@ describe('Requirement Satisfaction Badge click-to-inspect in DegreeAuditDrawer (
     const cs220Heading = await within(availableSection).findByRole('heading', { name: 'CS220' });
     const cs220Card = cs220Heading.closest('.course');
 
-    const csMajorBadge = within(cs220Card).getByRole('button', {
+    const csMajorBadge = await within(cs220Card).findByRole('button', {
       name: 'Eligible for Computer Science (Major): CS Core',
     });
 
@@ -125,7 +125,7 @@ describe('Requirement Satisfaction Badge click-to-inspect in DegreeAuditDrawer (
     // 1. Click badge on Term card (CS220 -> CS Major)
     const scheduleArea = container.querySelector('.scheduleArea');
     const cs220Card = (await within(scheduleArea).findByRole('heading', { name: 'CS220' })).closest('.course');
-    const termCsBadge = within(cs220Card).getByRole('button', {
+    const termCsBadge = await within(cs220Card).findByRole('button', {
       name: 'Satisfies Computer Science (Major): CS Core',
     });
 
@@ -164,7 +164,7 @@ describe('Requirement Satisfaction Badge click-to-inspect in DegreeAuditDrawer (
 
     const availableSection = container.querySelector('.availableCourses');
     const cs220Card = (await within(availableSection).findByRole('heading', { name: 'CS220' })).closest('.course');
-    const csMajorBadge = within(cs220Card).getByRole('button', {
+    const csMajorBadge = await within(cs220Card).findByRole('button', {
       name: 'Eligible for Computer Science (Major): CS Core',
     });
 
