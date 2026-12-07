@@ -67,3 +67,7 @@ _Avoid_: Schedule check, credit audit, graduation report
 **Degree Requirement Override**:
 An advisor-approved graduation exception recorded on a `Schedule`'s degree-audit state—either a **waiver** (exempting a `Requirement Group` or required course slot without adding the course to the `Schedule`) or a **substitution** (applying an alternate scheduled `Catalog Course` or `Transfer Course` to satisfy a `Requirement Group`).
 _Avoid_: Requirement Waiver, graduation bypass, course swap
+
+**Requirement Satisfaction Badge**:
+A visual indicator displayed on a course card showing which selected `Degree Program`(s) (`gened`, `major`, or `minor`) the course satisfies—reflecting active `Degree Audit` attribution on a `Schedule` or program eligibility for unscheduled `Catalog Course`s.
+_Avoid_: Program tag, requirement pill, degree label
