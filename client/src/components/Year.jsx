@@ -1,7 +1,7 @@
 import Term from "./Term";
 import { calculateCredits } from "../utils/scheduleMigration";
 
-function Year({ yearNumber, yearList, onCourseClick, onInspectRequirement }) {
+function Year({ yearNumber, yearList, onCourseClick, onInspectRequirement, onInspectProgramBadge }) {
     const yearCredits = calculateCredits(yearList.flat());
     return (
         <div className="yearBlock">
@@ -19,6 +19,7 @@ function Year({ yearNumber, yearList, onCourseClick, onInspectRequirement }) {
                         termIndex={i} 
                         onCourseClick={onCourseClick}
                         onInspectRequirement={onInspectRequirement}
+                        onInspectProgramBadge={onInspectProgramBadge}
                     />
                 ))}
             </div>

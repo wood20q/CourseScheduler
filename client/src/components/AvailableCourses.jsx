@@ -13,7 +13,8 @@ function AvailableCourses({
     neededCodesByProgram = null,
     selectedPrograms = [],
     openGroupCount = 0,
-    catalogEligibilityMap = null
+    catalogEligibilityMap = null,
+    onInspectProgramBadge
 }) {
     const [searchTerm, setSearchTerm] = useState('');
     const [onlyNeeded, setOnlyNeeded] = useState(false);
@@ -177,6 +178,7 @@ function AvailableCourses({
                             isReadOnly={isReadOnly}
                             degreeBadges={catalogEligibilityMap?.get(canonicalizeCode(course.code)) || []}
                             badgeContext="catalog"
+                            onInspectProgramBadge={onInspectProgramBadge}
                         />
                     ))
                 ) : hasActiveFilters ? (
