@@ -1,4 +1,5 @@
 import { canonicalizeCode } from './requirementEngine';
+import { getProgramMeta } from './badgeMeta';
 
 const GROUP_PRIORITY = {
   all_of: 0,
@@ -457,6 +458,109 @@ export function evaluateDegreeAudit({ schedule, programsCatalog = [], catalogCou
   };
 }
 
+function buildCatalogEntries(catalogCourses = []) {
+  return (catalogCourses || [])
+    .filter((c) => c && c.code)
+    .map((c) => {
+      const code = canonicalizeCode(c.code);
+      const { department, level } = parseCourseCodeMetadata(code);
+      const attributes = Array.isArray(c.attributes)
+        ? c.attributes.map((a) => String(a).trim().toUpperCase()).filter(Boolean)
+        : [];
+      return {
+        code,
+        effectiveCode: code,
+        credits: roundCredits(c.credits),
+        department,
+        level,
+        attributes,
+        isUnarticulatedTransfer: false
+      };
+    });
+}
+
+/**
+ * Computes static Requirement Group eligibility per Catalog Course across selected Degree Programs.
+ * Matches all_of, pick_from (respecting minCourseCredits), and filter_credits in selected program
+ * and group display order, excluding total_credits and totalCreditsMin.
+ */
+export function getCatalogProgramEligibility(selectedProgramIds = [], programsCatalog = [], catalogCourses = []) {
+  const eligMap = new Map();
+  if (!Array.isArray(selectedProgramIds) || selectedProgramIds.length === 0) return eligMap;
+
+  const programMap = new Map((programsCatalog || []).map((p) => [p.id, p]));
+  const catalogEntries = buildCatalogEntries(catalogCourses);
+  const catalogByCode = new Map(catalogEntries.map((e) => [e.code, e]));
+  const seenPrograms = new Set();
+
+  for (const rawId of selectedProgramIds) {
+    if (!rawId || seenPrograms.has(rawId)) continue;
+    seenPrograms.add(rawId);
+
+    const progDef = programMap.get(rawId);
+    if (!progDef) continue;
+    const meta = getProgramMeta(progDef);
+
+    for (const group of progDef.groups || []) {
+      if (!group || group.type === 'total_credits') continue;
+
+      const matchingCodes = [];
+      if (group.type === 'all_of') {
+        for (const item of group.courses || []) {
+          const opts = Array.isArray(item) ? item : [item];
+          for (const opt of opts) {
+            if (opt) matchingCodes.push(canonicalizeCode(opt));
+          }
+        }
+      } else if (group.type === 'pick_from') {
+        const minC = typeof group.minCourseCredits === 'number' ? group.minCourseCredits : null;
+        for (const raw of group.courses || []) {
+          if (!raw) continue;
+          const code = canonicalizeCode(raw);
+          if (minC !== null) {
+            const cat = catalogByCode.get(code);
+            if (cat && cat.credits < minC) continue;
+          }
+          matchingCodes.push(code);
+        }
+      } else if (group.type === 'filter_credits') {
+        for (const entry of catalogEntries) {
+          if (matchesFilterCriteria(entry, group)) {
+            matchingCodes.push(entry.code);
+          }
+        }
+      }
+
+      for (const code of new Set(matchingCodes)) {
+        if (!eligMap.has(code)) {
+          eligMap.set(code, []);
+        }
+        const list = eligMap.get(code);
+        let existing = list.find((item) => item.programId === progDef.id);
+        if (!existing) {
+          existing = {
+            programId: progDef.id,
+            programName: progDef.name,
+            programType: progDef.type,
+            meta,
+            groups: []
+          };
+          list.push(existing);
+        }
+        if (!existing.groups.some((g) => g.groupId === group.id)) {
+          existing.groups.push({
+            groupId: group.id,
+            groupName: group.name,
+            groupType: group.type
+          });
+        }
+      }
+    }
+  }
+
+  return eligMap;
+}
+
 /**
  * Computes the set of Catalog Course codes that can satisfy at least one currently unmet Requirement Group.
  */
@@ -465,22 +569,7 @@ export function getNeededCourseCodesForAudit(auditResult, programsCatalog = [], 
   if (!auditResult || !Array.isArray(auditResult.programs)) return neededCodes;
 
   const programMap = new Map((programsCatalog || []).map((p) => [p.id, p]));
-  const catalogEntries = (catalogCourses || []).map((c) => {
-    const code = canonicalizeCode(c.code);
-    const { department, level } = parseCourseCodeMetadata(code);
-    const attributes = Array.isArray(c.attributes)
-      ? c.attributes.map((a) => String(a).trim().toUpperCase())
-      : [];
-    return {
-      code,
-      effectiveCode: code,
-      credits: roundCredits(c.credits),
-      department,
-      level,
-      attributes,
-      isUnarticulatedTransfer: false
-    };
-  });
+  const catalogEntries = buildCatalogEntries(catalogCourses);
 
   for (const progResult of auditResult.programs) {
     const programDef = programMap.get(progResult.id);

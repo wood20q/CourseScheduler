@@ -25,7 +25,7 @@ import {
   toggleCourseWaiver
 } from './utils/scheduleMigration'
 import { validateSchedule } from './utils/requirementEngine'
-import { evaluateDegreeAudit, getNeededCourseCodesForAudit } from './utils/degreeAudit'
+import { evaluateDegreeAudit, getCatalogProgramEligibility, getNeededCourseCodesForAudit } from './utils/degreeAudit'
 import { useScheduleSharing } from './hooks/useScheduleSharing'
 
 function App() {
@@ -147,6 +147,15 @@ function App() {
   const neededCourseCodes = useMemo(() => {
     return getNeededCourseCodesForAudit(degreeAudit, degreeProgramsCatalog, catalogWithRules)
   }, [degreeAudit, degreeProgramsCatalog, catalogWithRules])
+
+  // Static catalog eligibility depends only on selected programs + catalog definitions, not Schedule placements
+  const catalogEligibilityMap = useMemo(() => {
+    return getCatalogProgramEligibility(
+      displayedSchedule.degreePrograms,
+      degreeProgramsCatalog,
+      catalogWithRules
+    )
+  }, [displayedSchedule.degreePrograms, degreeProgramsCatalog, catalogWithRules])
 
   const openRequirementGroupCount = useMemo(() => {
     return degreeAudit.programs.reduce(
@@ -398,6 +407,7 @@ function App() {
               isReadOnly={isReadOnly}
               neededCourseCodes={neededCourseCodes}
               openGroupCount={openRequirementGroupCount}
+              catalogEligibilityMap={catalogEligibilityMap}
             />
           )}
         </div>

@@ -9,7 +9,8 @@ function AvailableCourses({
     schedule = [],
     isReadOnly = false,
     neededCourseCodes = null,
-    openGroupCount = 0
+    openGroupCount = 0,
+    catalogEligibilityMap = null
 }) {
     const [searchTerm, setSearchTerm] = useState('');
     const [onlyNeeded, setOnlyNeeded] = useState(false);
@@ -86,6 +87,8 @@ function AvailableCourses({
                             course={course}
                             onSelectCourse={onSelectCourse}
                             isReadOnly={isReadOnly}
+                            degreeBadges={catalogEligibilityMap?.get(canonicalizeCode(course.code)) || []}
+                            badgeContext="catalog"
                         />
                     ))
                 ) : (

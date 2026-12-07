@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { evaluateDegreeAudit } from '../utils/degreeAudit';
+import { evaluateDegreeAudit, getCatalogProgramEligibility } from '../utils/degreeAudit';
+import { getProgramMeta, formatBadgeAriaLabel } from '../utils/badgeMeta';
 import { createEmptySchedule } from '../utils/scheduleMigration';
 
 const SAMPLE_CATALOG = [
@@ -258,5 +259,91 @@ describe('Degree Audit Evaluation Engine (Ticket #48)', () => {
     });
     expect(auditUnknown.unknownProgramIds).toEqual(['unknown-prog']);
     expect(auditUnknown.graduationReady).toBe(false);
+  });
+});
+
+describe('Static Catalog Eligibility (Ticket #63)', () => {
+  const TOTAL_CREDITS_PROGRAM = {
+    id: 'ds-major',
+    name: 'Data Science',
+    type: 'major',
+    totalCreditsMin: 120,
+    groups: [
+      { id: 'ds-foundations', name: 'Foundations', type: 'all_of', courses: ['CS120', ['CS310', 'CS370']] },
+      { id: 'ds-domain', name: 'Domain Applications', type: 'pick_from', courses: ['ECO201', 'PSY101', 'ART110'], minCourseCredits: 0.5, minCredits: 1.5 },
+      { id: 'ds-total', name: 'Overall Credits', type: 'total_credits', minCredits: 120 }
+    ]
+  };
+
+  it('matches all_of, pick_from (respecting minCourseCredits), and filter_credits while excluding total_credits and totalCreditsMin', () => {
+    const map = getCatalogProgramEligibility(
+      ['ds-major', 'gened-core'],
+      [GENED_PROGRAM, CS_MINOR, TOTAL_CREDITS_PROGRAM],
+      SAMPLE_CATALOG
+    );
+
+    // CS120 matches ds-major (all_of) and gened-core (filter_credits QR), in selected program order
+    const cs120Badges = map.get('CS120');
+    expect(cs120Badges).toHaveLength(2);
+    expect(cs120Badges.map((b) => b.programId)).toEqual(['ds-major', 'gened-core']);
+    expect(cs120Badges[0].meta.shortName).toBe('Data Sci');
+    expect(cs120Badges[0].groups).toEqual([
+      { groupId: 'ds-foundations', groupName: 'Foundations', groupType: 'all_of' }
+    ]);
+    expect(cs120Badges[1].meta.shortName).toBe('GenEd');
+    expect(cs120Badges[1].groups).toEqual([
+      { groupId: 'gened-qr', groupName: 'Quantitative Reasoning', groupType: 'filter_credits' }
+    ]);
+
+    // Inline OR options in all_of both match
+    expect(map.get('CS310').map((b) => b.programId)).toEqual(['ds-major']);
+    expect(map.get('CS370').map((b) => b.programId)).toEqual(['ds-major']);
+
+    // pick_from respects minCourseCredits: ECO201 (0.5cr) matches, ART110 (0.25cr) does NOT match ds-major
+    expect(map.get('ECO201').map((b) => b.programId)).toEqual(['ds-major']);
+    expect(map.get('ART110').map((b) => b.programId)).toEqual(['gened-core']);
+
+    // Course matching only total_credits (COMM101 has WR only, not HUM/NS/QR, not in ds-major) has no entry
+    expect(map.get('COMM101')).toBeUndefined();
+  });
+
+  it('preserves selected program order, group display order, and safely ignores unknown or unloaded program IDs', () => {
+    const customMajor = {
+      id: 'physics-major',
+      name: 'Physics Major',
+      type: 'major',
+      groups: [
+        { id: 'phys-first', name: 'Intro Physics', type: 'all_of', courses: ['CS120'] },
+        { id: 'phys-second', name: 'Computational Physics', type: 'filter_credits', attributes: ['QR'], minCredits: 1 }
+      ]
+    };
+
+    const map = getCatalogProgramEligibility(
+      ['unloaded-prog', 'physics-major', 'cs-minor', 'cs-minor'],
+      [CS_MINOR, customMajor],
+      SAMPLE_CATALOG
+    );
+
+    const cs120Badges = map.get('CS120');
+    expect(cs120Badges.map((b) => b.programId)).toEqual(['physics-major', 'cs-minor']);
+    expect(cs120Badges[0].groups.map((g) => g.groupId)).toEqual(['phys-first', 'phys-second']);
+    expect(cs120Badges[0].meta.abbr).toBe('PM');
+    expect(cs120Badges[0].meta.typeLabel).toBe('Major');
+
+    expect(formatBadgeAriaLabel(cs120Badges[0], 'catalog')).toBe(
+      'Eligible for Physics Major (Major): Intro Physics, Computational Physics'
+    );
+  });
+
+  it('handles empty or unloaded catalogs gracefully and provides fallback metadata', () => {
+    expect(getCatalogProgramEligibility(['gened-core'], [], SAMPLE_CATALOG).size).toBe(0);
+    expect(getCatalogProgramEligibility(null, [GENED_PROGRAM], SAMPLE_CATALOG).size).toBe(0);
+    expect(getProgramMeta(null)).toEqual({
+      abbr: 'PRG',
+      shortName: 'Program',
+      color: '#89b4fa',
+      rgb: '137, 180, 250',
+      typeLabel: 'Program'
+    });
   });
 });

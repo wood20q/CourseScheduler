@@ -1,4 +1,5 @@
 import RequirementFlag from './RequirementFlag';
+import { formatBadgeAriaLabel } from '../utils/badgeMeta';
 
 function CourseCard({ 
     course,
@@ -10,6 +11,8 @@ function CourseCard({
     institution: propInstitution, 
     satisfiesCourse: propSatisfiesCourse, 
     validation: propValidation,
+    degreeBadges = [],
+    badgeContext = 'catalog',
     onInspectRequirement,
     onSelectCourse, 
     onClickCourse,
@@ -35,9 +38,11 @@ function CourseCard({
         }
     }
 
+    const badgesClass = degreeBadges.length > 0 ? ' has-degree-badges' : '';
+
     return (
         <div 
-            className={`course ${onClickCourse ? 'clickable' : ''}${cardExtraClass}`}
+            className={`course ${onClickCourse ? 'clickable' : ''}${cardExtraClass}${badgesClass}`}
             onClick={onClickCourse ? () => onClickCourse(courseObj) : undefined}
         >
             <div className="courseHeader">
@@ -46,6 +51,28 @@ function CourseCard({
             </div>
 
             <h3 className="code">{code}</h3>
+
+            {degreeBadges.length > 0 && (
+                <div className="degree-badges" onClick={(e) => e.stopPropagation()}>
+                    {degreeBadges.map((badge) => (
+                        <button
+                            key={badge.programId}
+                            type="button"
+                            className="degree-badge-pill"
+                            style={{
+                                '--badge-color': badge.meta.color,
+                                '--badge-rgb': badge.meta.rgb,
+                            }}
+                            aria-label={formatBadgeAriaLabel(badge, badgeContext)}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                            }}
+                        >
+                            {badge.meta.shortName}
+                        </button>
+                    ))}
+                </div>
+            )}
 
             <RequirementFlag 
                 validation={validation} 
