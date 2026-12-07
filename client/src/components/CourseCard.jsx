@@ -2,8 +2,8 @@ import RequirementFlag from './RequirementFlag';
 import BadgeTooltipTrigger from './BadgeTooltipTrigger';
 import {
     formatBadgeAriaLabel,
-    formatBadgeGroups,
     formatOverflowBadgeAriaLabel,
+    getBadgeSummary,
 } from '../utils/badgeMeta';
 
 function BadgeTooltipList({ badges, badgeContext, heading = null }) {
@@ -11,9 +11,7 @@ function BadgeTooltipList({ badges, badgeContext, heading = null }) {
         <div className="degree-badge-tooltip-list">
             {heading && <div className="degree-badge-tooltip-heading">{heading}</div>}
             {badges.map((badge) => {
-                const prefix = badgeContext === 'catalog' ? 'Eligible for' : 'Satisfies';
-                const typeLabel = badge?.meta?.typeLabel || 'Program';
-                const groupsText = formatBadgeGroups(badge);
+                const { prefix, programName, typeLabel, groupsText } = getBadgeSummary(badge, badgeContext);
                 return (
                     <div key={badge.programId} className="degree-badge-tooltip-row">
                         <span
@@ -22,7 +20,7 @@ function BadgeTooltipList({ badges, badgeContext, heading = null }) {
                             aria-hidden="true"
                         />
                         <span className="degree-badge-tooltip-text">
-                            {prefix} <strong>{badge?.programName || 'Program'}</strong> ({typeLabel})
+                            {prefix} <strong>{programName}</strong> ({typeLabel})
                             {groupsText ? (
                                 <>
                                     {': '}
