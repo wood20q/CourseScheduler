@@ -45,8 +45,11 @@ function TransferCreditsSection({ transferCourses = [], onAddClick, onCourseClic
                 <div className="transferCourseGrid">
                     {transferCourses.map((course) => (
                         <CourseCard
-                            key={course.code}
+                            key={course.coordId || course.code}
                             course={{ ...course, isTransfer: true }}
+                            degreeBadges={course.degreeBadges}
+                            badgeContext="schedule"
+                            surface="transfer"
                             onClickCourse={(courseData) =>
                                 onCourseClick ? onCourseClick(courseData, transferLocation) : undefined
                             }

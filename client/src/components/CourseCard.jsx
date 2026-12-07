@@ -1,5 +1,5 @@
 import RequirementFlag from './RequirementFlag';
-import { formatBadgeAriaLabel } from '../utils/badgeMeta';
+import { formatBadgeAriaLabel, formatOverflowBadgeAriaLabel } from '../utils/badgeMeta';
 
 function CourseCard({ 
     course,
@@ -13,6 +13,7 @@ function CourseCard({
     validation: propValidation,
     degreeBadges = [],
     badgeContext = 'catalog',
+    surface = 'catalog',
     onInspectRequirement,
     onSelectCourse, 
     onClickCourse,
@@ -38,7 +39,10 @@ function CourseCard({
         }
     }
 
+    const isTermSurface = surface === 'term';
     const badgesClass = degreeBadges.length > 0 ? ' has-degree-badges' : '';
+    const visibleBadges = isTermSurface ? degreeBadges.slice(0, 2) : degreeBadges;
+    const overflowBadges = isTermSurface ? degreeBadges.slice(2) : [];
 
     return (
         <div 
@@ -54,7 +58,7 @@ function CourseCard({
 
             {degreeBadges.length > 0 && (
                 <div className="degree-badges" onClick={(e) => e.stopPropagation()}>
-                    {degreeBadges.map((badge) => (
+                    {visibleBadges.map((badge) => (
                         <button
                             key={badge.programId}
                             type="button"
@@ -68,9 +72,21 @@ function CourseCard({
                                 e.stopPropagation();
                             }}
                         >
-                            {badge.meta.shortName}
+                            {isTermSurface ? badge.meta.abbr : badge.meta.shortName}
                         </button>
                     ))}
+                    {overflowBadges.length > 0 && (
+                        <button
+                            type="button"
+                            className="degree-badge-pill degree-badge-overflow"
+                            aria-label={formatOverflowBadgeAriaLabel(overflowBadges)}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                            }}
+                        >
+                            +{overflowBadges.length}
+                        </button>
+                    )}
                 </div>
             )}
 
@@ -98,6 +114,17 @@ function CourseCard({
                 >
                     Add Course to Schedule
                 </button>
+            )}
+            {isTermSurface && degreeBadges.length > 0 && (
+                <div className="degree-badge-rail" aria-hidden="true">
+                    {degreeBadges.map((badge) => (
+                        <span
+                            key={badge.programId}
+                            className="degree-badge-rail-seg"
+                            style={{ backgroundColor: badge.meta.color }}
+                        />
+                    ))}
+                </div>
             )}
         </div>
     )
