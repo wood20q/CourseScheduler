@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import Year from './components/Year'
 import AvailableCourses from './components/AvailableCourses'
 import AddCourseDialog from './components/AddCourseDialog'
@@ -25,7 +25,14 @@ import {
   toggleCourseWaiver
 } from './utils/scheduleMigration'
 import { validateSchedule } from './utils/requirementEngine'
-import { evaluateDegreeAudit, getNeededCourseCodesForAudit } from './utils/degreeAudit'
+import {
+  evaluateDegreeAudit,
+  getCatalogProgramEligibility,
+  getNeededCourseCodesByProgram,
+  unionNeededCourseCodes,
+  buildCourseBadgeAttribution
+} from './utils/degreeAudit'
+import { getProgramMeta } from './utils/badgeMeta'
 import { useScheduleSharing } from './hooks/useScheduleSharing'
 
 function App() {
@@ -54,6 +61,8 @@ function App() {
   const [isAddTransferOpen, setIsAddTransferOpen] = useState(false)
   const [isAuditDrawerOpen, setIsAuditDrawerOpen] = useState(false)
   const [expandedProgramId, setExpandedProgramId] = useState(null)
+  const [programFocusRequest, setProgramFocusRequest] = useState(null)
+  const focusSeqRef = useRef(0)
 
   const {
     setStudentName,
@@ -144,9 +153,49 @@ function App() {
     })
   }, [displayedSchedule, degreeProgramsCatalog, catalogWithRules])
 
-  const neededCourseCodes = useMemo(() => {
-    return getNeededCourseCodesForAudit(degreeAudit, degreeProgramsCatalog, catalogWithRules)
+  const neededCodesByProgram = useMemo(() => {
+    return getNeededCourseCodesByProgram(degreeAudit, degreeProgramsCatalog, catalogWithRules)
   }, [degreeAudit, degreeProgramsCatalog, catalogWithRules])
+
+  const neededCourseCodes = useMemo(() => {
+    return unionNeededCourseCodes(neededCodesByProgram)
+  }, [neededCodesByProgram])
+
+  const selectedPrograms = useMemo(() => {
+    const selectedIds = Array.isArray(displayedSchedule.degreePrograms)
+      ? displayedSchedule.degreePrograms
+      : []
+    const catalogById = new Map((degreeProgramsCatalog || []).map((p) => [p.id, p]))
+    const auditById = new Map((degreeAudit?.programs || []).map((p) => [p.id, p]))
+    const seen = new Set()
+    const resolved = []
+    for (const id of selectedIds) {
+      if (!id || seen.has(id)) continue
+      seen.add(id)
+      const prog = catalogById.get(id) || auditById.get(id)
+      if (!prog) continue
+      resolved.push({
+        id: prog.id,
+        name: prog.name,
+        type: prog.type,
+        meta: getProgramMeta(prog)
+      })
+    }
+    return resolved
+  }, [displayedSchedule.degreePrograms, degreeProgramsCatalog, degreeAudit])
+
+  // Static catalog eligibility depends only on selected programs + catalog definitions, not Schedule placements
+  const catalogEligibilityMap = useMemo(() => {
+    return getCatalogProgramEligibility(
+      displayedSchedule.degreePrograms,
+      degreeProgramsCatalog,
+      catalogWithRules
+    )
+  }, [displayedSchedule.degreePrograms, degreeProgramsCatalog, catalogWithRules])
+
+  const scheduleAttributionMap = useMemo(() => {
+    return buildCourseBadgeAttribution(degreeAudit)
+  }, [degreeAudit])
 
   const openRequirementGroupCount = useMemo(() => {
     return degreeAudit.programs.reduce(
@@ -187,6 +236,19 @@ function App() {
 
   const openAddCourseDialog = whenEditable(setSelectedCourse)
   const openAddTransferDialog = whenEditable(() => setIsAddTransferOpen(true))
+
+  const handleInspectProgramBadge = (programId) => {
+    if (!programId) return
+    setIsAuditDrawerOpen(true)
+    setExpandedProgramId(programId)
+    focusSeqRef.current += 1
+    setProgramFocusRequest({ programId, seq: focusSeqRef.current })
+  }
+
+  const closeAuditDrawer = () => {
+    setIsAuditDrawerOpen(false)
+    setProgramFocusRequest(null)
+  }
 
   const handleAddCourse = whenEditable(async (termList, course) => {
     try {
@@ -268,20 +330,34 @@ function App() {
 
   const allScheduledCourses = (displayedSchedule.transferCourses || []).concat((displayedSchedule.years || []).flat(2))
 
-  // Enriched schedule for rendering with diagnostics
+  const enrichedTransferCourses = useMemo(() => {
+    return (displayedSchedule.transferCourses || []).map((course, cIdx) => {
+      const coordId = `transfer-${cIdx}`
+      return {
+        ...course,
+        coordId,
+        degreeBadges: scheduleAttributionMap.get(coordId) || []
+      }
+    })
+  }, [displayedSchedule.transferCourses, scheduleAttributionMap])
+
+  // Enriched schedule for rendering with diagnostics and Degree Audit badge attribution
   const enrichedYears = useMemo(() => {
     return (displayedSchedule.years || []).map((year, yIdx) => {
       return year.map((term, tIdx) => {
         return term.map((course, cIdx) => {
-          const diag = validationResult.diagnosticsMap.get(`term-${yIdx}-${tIdx}-${cIdx}`)
+          const coordId = `term-${yIdx}-${tIdx}-${cIdx}`
+          const diag = validationResult.diagnosticsMap.get(coordId)
           return {
             ...course,
-            validation: diag
+            coordId,
+            validation: diag,
+            degreeBadges: scheduleAttributionMap.get(coordId) || []
           }
         })
       })
     })
-  }, [displayedSchedule.years, validationResult.diagnosticsMap])
+  }, [displayedSchedule.years, validationResult.diagnosticsMap, scheduleAttributionMap])
 
   return (
     <div className="app-container">
@@ -297,10 +373,7 @@ function App() {
                 key={prog.id}
                 type="button"
                 className={`navProgramChip ${prog.status}`}
-                onClick={() => {
-                  setIsAuditDrawerOpen(true)
-                  setExpandedProgramId(prog.id)
-                }}
+                onClick={() => handleInspectProgramBadge(prog.id)}
               >
                 {prog.name} {prog.satisfiedGroupsCount}/{prog.totalGroupsCount}
               </button>
@@ -310,7 +383,13 @@ function App() {
             type="button"
             className={`btn-degree-audit-toggle ${isAuditDrawerOpen ? 'active' : ''}`}
             aria-expanded={isAuditDrawerOpen}
-            onClick={() => setIsAuditDrawerOpen((prev) => !prev)}
+            onClick={() => {
+              if (isAuditDrawerOpen) {
+                closeAuditDrawer()
+              } else {
+                setIsAuditDrawerOpen(true)
+              }
+            }}
           >
             Degree Audit
           </button>
@@ -397,15 +476,20 @@ function App() {
               schedule={allScheduledCourses}
               isReadOnly={isReadOnly}
               neededCourseCodes={neededCourseCodes}
+              neededCodesByProgram={neededCodesByProgram}
+              selectedPrograms={selectedPrograms}
               openGroupCount={openRequirementGroupCount}
+              catalogEligibilityMap={catalogEligibilityMap}
+              onInspectProgramBadge={handleInspectProgramBadge}
             />
           )}
         </div>
         <div className="scheduleWrapper">
           <TransferCreditsSection 
-            transferCourses={displayedSchedule.transferCourses || []} 
+            transferCourses={enrichedTransferCourses} 
             onAddClick={openAddTransferDialog}
             onCourseClick={(course, location) => setManagedCourse({ ...course, currentTerm: location })}
+            onInspectProgramBadge={handleInspectProgramBadge}
             isReadOnly={isReadOnly}
           />
           <div className="scheduleArea">
@@ -416,6 +500,7 @@ function App() {
                 yearList={year} 
                 onCourseClick={(course, termList) => setManagedCourse({ ...course, currentTerm: termList })}
                 onInspectRequirement={(course, validation) => setInspectedRequirement({ course, validation })}
+                onInspectProgramBadge={handleInspectProgramBadge}
               />
             ))}
           </div>
@@ -429,12 +514,13 @@ function App() {
             degreeOverrides={displayedSchedule.degreeOverrides || []}
             selectedProgramIds={displayedSchedule.degreePrograms || []}
             expandedProgramId={expandedProgramId}
+            programFocusRequest={programFocusRequest}
             onExpandProgram={setExpandedProgramId}
             onToggleProgram={handleToggleProgram}
             onQuickAddCourse={openAddCourseDialog}
             onAddOverride={handleAddDegreeOverride}
             onRemoveOverride={handleRemoveDegreeOverride}
-            onClose={() => setIsAuditDrawerOpen(false)}
+            onClose={closeAuditDrawer}
             isReadOnly={isReadOnly}
           />
         )}

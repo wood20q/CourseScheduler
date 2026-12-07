@@ -1,4 +1,39 @@
 import RequirementFlag from './RequirementFlag';
+import BadgeTooltipTrigger from './BadgeTooltipTrigger';
+import {
+    formatBadgeAriaLabel,
+    formatOverflowBadgeAriaLabel,
+    getBadgeSummary,
+} from '../utils/badgeMeta';
+
+function BadgeTooltipList({ badges, badgeContext, heading = null }) {
+    return (
+        <div className="degree-badge-tooltip-list">
+            {heading && <div className="degree-badge-tooltip-heading">{heading}</div>}
+            {badges.map((badge) => {
+                const { prefix, programName, typeLabel, groupsText } = getBadgeSummary(badge, badgeContext);
+                return (
+                    <div key={badge.programId} className="degree-badge-tooltip-row">
+                        <span
+                            className="degree-badge-tooltip-dot"
+                            style={{ backgroundColor: badge?.meta?.color || 'var(--blue)' }}
+                            aria-hidden="true"
+                        />
+                        <span className="degree-badge-tooltip-text">
+                            {prefix} <strong>{programName}</strong> ({typeLabel})
+                            {groupsText ? (
+                                <>
+                                    {': '}
+                                    <span className="degree-badge-tooltip-groups">{groupsText}</span>
+                                </>
+                            ) : null}
+                        </span>
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
 
 function CourseCard({ 
     course,
@@ -10,6 +45,10 @@ function CourseCard({
     institution: propInstitution, 
     satisfiesCourse: propSatisfiesCourse, 
     validation: propValidation,
+    degreeBadges = [],
+    badgeContext = 'catalog',
+    surface = 'catalog',
+    onInspectProgramBadge,
     onInspectRequirement,
     onSelectCourse, 
     onClickCourse,
@@ -35,9 +74,14 @@ function CourseCard({
         }
     }
 
+    const isTermSurface = surface === 'term';
+    const badgesClass = degreeBadges.length > 0 ? ' has-degree-badges' : '';
+    const visibleBadges = isTermSurface ? degreeBadges.slice(0, 2) : degreeBadges;
+    const overflowBadges = isTermSurface ? degreeBadges.slice(2) : [];
+
     return (
         <div 
-            className={`course ${onClickCourse ? 'clickable' : ''}${cardExtraClass}`}
+            className={`course ${onClickCourse ? 'clickable' : ''}${cardExtraClass}${badgesClass}`}
             onClick={onClickCourse ? () => onClickCourse(courseObj) : undefined}
         >
             <div className="courseHeader">
@@ -46,6 +90,45 @@ function CourseCard({
             </div>
 
             <h3 className="code">{code}</h3>
+
+            {degreeBadges.length > 0 && (
+                <div className="degree-badges" onClick={(e) => e.stopPropagation()}>
+                    {visibleBadges.map((badge) => (
+                        <BadgeTooltipTrigger
+                            key={badge.programId}
+                            className="degree-badge-pill"
+                            style={{
+                                '--badge-color': badge.meta.color,
+                                '--badge-rgb': badge.meta.rgb,
+                            }}
+                            ariaLabel={formatBadgeAriaLabel(badge, badgeContext)}
+                            tooltipContent={<BadgeTooltipList badges={[badge]} badgeContext={badgeContext} />}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onInspectProgramBadge?.(badge.programId);
+                            }}
+                        >
+                            {isTermSurface ? badge.meta.abbr : badge.meta.shortName}
+                        </BadgeTooltipTrigger>
+                    ))}
+                    {overflowBadges.length > 0 && (
+                        <BadgeTooltipTrigger
+                            className="degree-badge-pill degree-badge-overflow"
+                            ariaLabel={formatOverflowBadgeAriaLabel(overflowBadges)}
+                            pinnable
+                            tooltipContent={
+                                <BadgeTooltipList
+                                    badges={overflowBadges}
+                                    badgeContext={badgeContext}
+                                    heading="More Matching Programs"
+                                />
+                            }
+                        >
+                            +{overflowBadges.length}
+                        </BadgeTooltipTrigger>
+                    )}
+                </div>
+            )}
 
             <RequirementFlag 
                 validation={validation} 
@@ -71,6 +154,17 @@ function CourseCard({
                 >
                     Add Course to Schedule
                 </button>
+            )}
+            {isTermSurface && degreeBadges.length > 0 && (
+                <div className="degree-badge-rail" aria-hidden="true">
+                    {degreeBadges.map((badge) => (
+                        <span
+                            key={badge.programId}
+                            className="degree-badge-rail-seg"
+                            style={{ backgroundColor: badge.meta.color }}
+                        />
+                    ))}
+                </div>
             )}
         </div>
     )

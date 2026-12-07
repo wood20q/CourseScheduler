@@ -63,9 +63,9 @@ describe('Issue #12 - Course Equivalency Articulation & Dynamic Catalog Filterin
     const availableContainer = screen.getByPlaceholderText(/Search courses.../i).closest('.availableCourses');
     expect(availableContainer).not.toHaveTextContent('CS120');
 
-    // Searching for CS120 should say no courses match
+    // Searching for CS120 should say no courses match current filters
     fireEvent.change(screen.getByPlaceholderText(/Search courses.../i), { target: { value: 'CS120' } });
-    expect(screen.getByText(/No courses match "CS120"/i)).toBeInTheDocument();
+    expect(screen.getByText(/No courses match current filters/i)).toBeInTheDocument();
   });
 
   it('hides catalog course when transfer course code directly matches catalog code', async () => {

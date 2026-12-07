@@ -311,12 +311,118 @@ main,
   word-break: break-word;
 }
 
-.course .name { 
+.course.has-degree-badges {
+  grid-template-areas: 
+    "courseName courseName"
+    "courseCode courseCredits"
+    "courseBadges courseBadges"
+    "courseDescription courseDescription"
+    "addCourseButton addCourseButton";
+}
+
+.course .courseHeader {
   grid-area: courseName;
+}
+.course .name { 
   font-size: 1.25em;
 }
 .course .code { grid-area: courseCode; }
 .course .credits { grid-area: courseCredits; }
+.course .degree-badges {
+  grid-area: courseBadges;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.32rem;
+}
+.degree-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  /* Dark crust-blended tint guarantees >= 4.5:1 WCAG AA contrast for all Mocha accent colors */
+  background: linear-gradient(rgba(var(--badge-rgb), 0.14), rgba(var(--badge-rgb), 0.14)), var(--crust, #11111b);
+  color: var(--badge-color);
+  border: 1px solid rgba(var(--badge-rgb), 0.55);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 0.12s ease, border-color 0.12s ease;
+}
+.degree-badge-pill.degree-badge-overflow {
+  background: var(--surface1, #45475a);
+  color: var(--text, #cdd6f4);
+  border-color: var(--surface2, #585b70);
+}
+.degree-badge-pill:hover {
+  filter: brightness(1.1);
+  border-color: var(--badge-color);
+}
+.degree-badge-pill:focus-visible {
+  outline: 2px solid var(--badge-color, var(--blue));
+  outline-offset: 2px;
+}
+.degree-badge-pill.is-pinned {
+  border-color: var(--text, #cdd6f4);
+  box-shadow: 0 0 0 2px rgba(205, 214, 244, 0.25);
+}
+.degree-badge-tooltip {
+  position: fixed;
+  z-index: 10050;
+  pointer-events: none;
+  background: var(--crust, #11111b);
+  color: var(--text, #cdd6f4);
+  border: 1px solid var(--surface2, #585b70);
+  border-radius: 10px;
+  padding: 0.45rem 0.65rem;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  max-width: 300px;
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+.degree-badge-tooltip.placement-top {
+  transform: translate(-50%, -100%);
+}
+.degree-badge-tooltip.placement-bottom {
+  transform: translate(-50%, 0);
+}
+.degree-badge-tooltip.is-pinned {
+  pointer-events: auto;
+}
+.degree-badge-tooltip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+.degree-badge-tooltip-heading {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--subtext0, #a6adc8);
+  font-weight: 700;
+}
+.degree-badge-tooltip-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.42rem;
+}
+.degree-badge-tooltip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 0.32em;
+  flex-shrink: 0;
+}
+.degree-badge-tooltip-text {
+  color: var(--text, #cdd6f4);
+}
+.degree-badge-tooltip-groups {
+  color: var(--subtext1, #bac2de);
+}
 .course .description { grid-area: courseDescription; }
 .course .addCourse {
   grid-area: addCourseButton;
@@ -347,8 +453,43 @@ main,
   overflow: hidden;
 }
 
-.scheduleArea .course > :not(.code, .credits, .req-flag-container) {
+.scheduleArea .course.has-degree-badges {
+  gap: 0.35em;
+  padding-right: 0.95em;
+}
+
+.scheduleArea .course > :not(.code, .credits, .req-flag-container, .degree-badges, .degree-badge-rail) {
   display: none !important;
+}
+
+.scheduleArea .course > .degree-badges {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.22rem;
+  flex-shrink: 0;
+}
+
+.scheduleArea .course .degree-badge-pill {
+  padding: 0.1rem 0.4rem;
+  font-size: 0.68rem;
+  line-height: 1.2;
+}
+
+.scheduleArea .course > .degree-badge-rail {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 4px;
+  pointer-events: none;
+}
+
+.degree-badge-rail-seg {
+  flex: 1;
+  min-height: 2px;
 }
 
 .scheduleArea .course .code {
@@ -944,6 +1085,8 @@ main,
   border-radius: 10px;
   display: inline-block;
   align-self: flex-start;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .courseHeader {
@@ -1782,6 +1925,68 @@ main,
   margin-top: 0.4rem;
 }
 
+.program-filter-chips {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding-bottom: 0.65rem;
+}
+
+.program-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.58rem;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  background: linear-gradient(rgba(var(--chip-rgb), 0.12), rgba(var(--chip-rgb), 0.12)), var(--crust, #11111b);
+  color: var(--chip-color, var(--text));
+  border: 1px solid rgba(var(--chip-rgb), 0.55);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, filter 0.15s ease;
+}
+
+.program-filter-chip:hover {
+  filter: brightness(1.1);
+  border-color: var(--chip-color, var(--text));
+}
+
+.program-filter-chip.active {
+  background: var(--chip-color, var(--blue));
+  color: var(--crust, #11111b);
+  border-color: var(--chip-color, var(--blue));
+}
+
+.program-filter-chip:focus-visible {
+  outline: 2px solid var(--chip-color, var(--blue));
+  outline-offset: 2px;
+}
+
+.btn-clear-filters {
+  margin-top: 0.65rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--mauve, #cba6f7);
+  background: var(--surface1, #45475a);
+  color: var(--text, #cdd6f4);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-style: normal;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-clear-filters:hover {
+  background: var(--mauve, #cba6f7);
+  color: var(--crust, #11111b);
+}
+
 .degreeAuditDrawer {
   width: 350px;
   max-width: 350px;
@@ -1801,6 +2006,34 @@ main,
   justify-content: space-between;
   align-items: flex-start;
   gap: 0.5rem;
+}
+
+.btn-close-drawer {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--surface2, #585b70);
+  background: var(--surface1, #45475a);
+  color: var(--text, #cdd6f4);
+  font-size: 1.1rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-close-drawer:hover {
+  background: var(--surface2, #585b70);
+  border-color: var(--mauve, #cba6f7);
+  color: var(--mauve, #cba6f7);
+}
+
+.btn-close-drawer:focus-visible {
+  outline: 2px solid var(--mauve, #cba6f7);
+  outline-offset: 2px;
 }
 
 .degreeStatusBadge {

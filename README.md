@@ -65,9 +65,16 @@ Open a classmate's or advisee's **Schedule Snapshot** (`.json`) via **View Read-
 ---
 
 ### 9. Degree Audit Drawer & Graduation Progress Tracking
-Click any **Degree Program** progress chip or the **Degree Audit** toggle in the centered header to dock the collapsible right-hand **Degree Audit** drawer beside your 4-year grid. Select `gened`, `major`, and `minor` templates, monitor `Requirement Group` progress and **Graduation Ready** status, add unmet courses inline with `+ <Course>`, apply advisor **Degree Requirement Override**s (**Waive** or **Substitute**), and toggle **Needed for Degree** in the sidebar to narrow the catalog to courses you still need.
+Click any **Degree Program** progress chip or the **Degree Audit** toggle in the centered header to dock the collapsible right-hand **Degree Audit** drawer beside your 4-year grid. Select `gened`, `major`, and `minor` templates, monitor **Requirement Group** progress and **Graduation Ready** status, add unmet courses inline with `+ <Course>`, apply advisor **Degree Requirement Override**s (**Waive** or **Substitute**), and toggle **Needed for Degree** in the sidebar to narrow the catalog to courses you still need.
 
 ![Degree Audit Drawer](docs/screenshots/09-degree-audit-drawer.png)
+
+---
+
+### 10. Requirement Satisfaction Badges, Program Filters & Tooltips
+Every scheduled course and eligible **Catalog Course** displays color-coded **Requirement Satisfaction Badge**s showing which selected **Degree Program**s (`gened`, `major`, or `minor`) it satisfies. Compact **Term** cards render up to two abbreviated badges, a **`+N`** overflow pill, and a right-edge program color rail, while hover/focus tooltips and pinnable **`+N`** popovers detail the matched **Requirement Group**s (including `(via substitution)`). Click any badge to jump directly to that **Degree Program** in the **Degree Audit** drawer, or use the multi-select **Degree Program** filter chips in the sidebar when tracking two or more programs.
+
+![Requirement Satisfaction Badges](docs/screenshots/10-requirement-badges.png)
 
 ---
 
@@ -86,6 +93,9 @@ Click any **Degree Program** progress chip or the **Degree Audit** toggle in the
 - **Degree Program Templates & Degree Audit:** Select pre-defined `gened`, `major`, and `minor` **Degree Program** templates (`gened-core`, `cs-major`, `math-major`, `ds-major`, `cs-minor`, `math-minor`) served via `/api/programs` and evaluate `all_of` (including inline OR), `pick_from`, `filter_credits`, and `total_credits` **Requirement Group**s reactively against your **Schedule**—including **Transfer Course** **Course Equivalency** attributes and intra-program double-counting rules.
 - **Degree Requirement Overrides (`Waive` & `Substitute`):** Record graduation-level waivers on **Requirement Group**s or `all_of` course slots, or substitute an alternate scheduled **Catalog Course** or **Transfer Course** directly from the **Degree Audit** drawer.
 - **Needed for Degree Filter & Quick-Adds:** Narrow the available **Catalog Course** sidebar to courses matching open **Requirement Group**s, or click inline `+ <Course>` buttons inside the **Degree Audit** drawer to schedule missing requirements.
+- **Requirement Satisfaction Badges & Multi-Surface Cards:** Display color-coded **Requirement Satisfaction Badge**s on **Available Courses** (`shortName` pills), the **Transfer Credits Section** (`shortName` pills), and compact **Term** cards (up to two `abbr` pills, a **`+N`** overflow pill, and an `aria-hidden` right-edge color rail). Reflects active **Degree Audit** attribution—including **Degree Requirement Override** substitutions and **Course Equivalency** articulation.
+- **Badge Tooltips & Drawer Deep-Linking:** Hover or focus any **Requirement Satisfaction Badge** for a portal tooltip listing matching **Degree Program**s and **Requirement Group**s (including `(via substitution)`), click **`+N`** on compact **Term** cards to pin/toggle **More Matching Programs**, or click any program badge to open, expand, and scroll the **Degree Audit** drawer directly to that program (even in **Read-Only Mode**).
+- **Degree Program Catalog Filter Chips:** When two or more **Degree Program**s are selected, toggle multi-select **Degree Program** filter chips in the sidebar (`OR` across selected chips, `AND` with text search and **Needed for Degree**) with a one-click **Clear filters** recovery state.
 - **Schedule Snapshot Sharing & Read-Only Mode:** Edit your **Student Name** in the top bar, export portable `.json` **Schedule Snapshot**s (`schemaVersion: 2` with `exportedAt`, `studentName`, `degreePrograms`, `degreeOverrides`, and full schedule), and open shared snapshots in non-destructive **Read-Only Mode** without overwriting your saved `localStorage` plan.
 - **Backward-Compatible JSON Import / Export:** Automatically upgrades legacy 4x3 array exports and legacy snapshots missing `studentName`.
 - **Catppuccin Mocha Dark Theme:** Elegant dark palette with rounded schedule corners, clear typography, and focused modal dialogs.
@@ -138,7 +148,13 @@ Click any **Degree Program** progress chip or the **Degree Audit** toggle in the
 4. Expand any program accordion to inspect **Requirement Group** progress (`Satisfied`, `Waived`, or `Remaining`), matched course chips, inline `+ <Course>` quick-add buttons, and **Waive** / **Substitute** controls.
 5. Toggle **Needed for Degree** in the left **Available Courses** sidebar to filter the catalog to courses that satisfy your remaining **Requirement Group**s.
 
-### 8. Resetting the Schedule
+### 8. Inspecting Requirement Satisfaction Badges & Filtering by Program
+1. Select two or more **Degree Program**s (`gened`, `major`, `minor`) in the **Degree Audit** drawer to surface **Requirement Satisfaction Badge**s across your **Available Courses**, **Transfer Credits Section**, and **Term** cards.
+2. Hover or focus any badge pill to preview matching **Degree Program** and **Requirement Group** details; on compact **Term** cards with three or more matches, click **`+N`** to pin or toggle the **More Matching Programs** popover (`Escape` or clicking outside dismisses it).
+3. Click any individual **Requirement Satisfaction Badge** (including in **Read-Only Mode**) to open the **Degree Audit** drawer, expand that **Degree Program**, and scroll directly to its section.
+4. Click one or more **Degree Program** filter chips beneath the sidebar search input—optionally combined with text search or **Needed for Degree**—to narrow available **Catalog Course**s, or click **Clear filters** if no courses match.
+
+### 9. Resetting the Schedule
 1. Open the **Import / Export** dialog.
 2. Under **Reset Schedule**, click **Clear Entire Schedule**.
 3. Confirm with **Yes, Clear Schedule** to reset both transfer credits and all academic terms to an empty state.
@@ -155,6 +171,7 @@ CourseScheduler/
 │   │   │   ├── AddCourseDialog.jsx
 │   │   │   ├── AddTransferCourseDialog.jsx
 │   │   │   ├── AvailableCourses.jsx
+│   │   │   ├── BadgeTooltipTrigger.jsx
 │   │   │   ├── CourseCard.jsx
 │   │   │   ├── DegreeAuditDrawer.jsx
 │   │   │   ├── ImportExportDialog.jsx
@@ -166,7 +183,7 @@ CourseScheduler/
 │   │   │   └── Year.jsx
 │   │   ├── hooks/              # useScheduleSharing.js (student name & read-only snapshot state)
 │   │   ├── services/           # scheduleApi.js (API client)
-│   │   ├── utils/              # scheduleMigration.js, requirementEngine.js & degreeAudit.js
+│   │   ├── utils/              # scheduleMigration.js, requirementEngine.js, degreeAudit.js & badgeMeta.js
 │   │   ├── __tests__/          # Frontend test suite (Vitest + React Testing Library)
 │   │   ├── App.jsx             # Root application component & state management
 │   │   ├── index.css           # Catppuccin Mocha styling
@@ -243,7 +260,7 @@ Open your browser at `http://localhost:5173`. Any API calls to `/api` are automa
 cd client
 npm test
 ```
-Runs 125 tests across 14 test files covering **Degree Audit** evaluation, **Degree Program** drawer & overrides, **Schedule Snapshot** v2 sharing and Read-Only Mode, schedule migration, prerequisite/corequisite validation, requirement waivers, transfer courses, course equivalency articulation, dynamic catalog filtering, inline editing, moving, deletion, and fractional credit handling.
+Runs 155 tests across 19 test files covering **Requirement Satisfaction Badge** attribution, catalog program filtering, badge tooltips, drawer deep-linking, **Degree Audit** evaluation, **Degree Program** drawer & overrides, **Schedule Snapshot** v2 sharing and Read-Only Mode, schedule migration, prerequisite/corequisite validation, requirement waivers, transfer courses, course equivalency articulation, dynamic catalog filtering, inline editing, moving, deletion, and fractional credit handling.
 
 ### Backend Tests (Jest & Supertest)
 ```bash

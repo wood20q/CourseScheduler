@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { evaluateDegreeAudit } from '../utils/degreeAudit';
+import {
+  evaluateDegreeAudit,
+  getCatalogProgramEligibility,
+  getNeededCourseCodesByProgram,
+  getNeededCourseCodesForAudit,
+  buildCourseBadgeAttribution
+} from '../utils/degreeAudit';
+import { getProgramMeta, formatBadgeAriaLabel } from '../utils/badgeMeta';
 import { createEmptySchedule } from '../utils/scheduleMigration';
 
 const SAMPLE_CATALOG = [
@@ -258,5 +265,308 @@ describe('Degree Audit Evaluation Engine (Ticket #48)', () => {
     });
     expect(auditUnknown.unknownProgramIds).toEqual(['unknown-prog']);
     expect(auditUnknown.graduationReady).toBe(false);
+  });
+});
+
+describe('Static Catalog Eligibility (Ticket #63)', () => {
+  const TOTAL_CREDITS_PROGRAM = {
+    id: 'ds-major',
+    name: 'Data Science',
+    type: 'major',
+    totalCreditsMin: 120,
+    groups: [
+      { id: 'ds-foundations', name: 'Foundations', type: 'all_of', courses: ['CS120', ['CS310', 'CS370']] },
+      { id: 'ds-domain', name: 'Domain Applications', type: 'pick_from', courses: ['ECO201', 'PSY101', 'ART110'], minCourseCredits: 0.5, minCredits: 1.5 },
+      { id: 'ds-total', name: 'Overall Credits', type: 'total_credits', minCredits: 120 }
+    ]
+  };
+
+  it('matches all_of, pick_from (respecting minCourseCredits), and filter_credits while excluding total_credits and totalCreditsMin', () => {
+    const map = getCatalogProgramEligibility(
+      ['ds-major', 'gened-core'],
+      [GENED_PROGRAM, CS_MINOR, TOTAL_CREDITS_PROGRAM],
+      SAMPLE_CATALOG
+    );
+
+    // CS120 matches ds-major (all_of) and gened-core (filter_credits QR), in selected program order
+    const cs120Badges = map.get('CS120');
+    expect(cs120Badges).toHaveLength(2);
+    expect(cs120Badges.map((b) => b.programId)).toEqual(['ds-major', 'gened-core']);
+    expect(cs120Badges[0].meta.shortName).toBe('Data Sci');
+    expect(cs120Badges[0].groups).toEqual([
+      { groupId: 'ds-foundations', groupName: 'Foundations', groupType: 'all_of' }
+    ]);
+    expect(cs120Badges[1].meta.shortName).toBe('GenEd');
+    expect(cs120Badges[1].groups).toEqual([
+      { groupId: 'gened-qr', groupName: 'Quantitative Reasoning', groupType: 'filter_credits' }
+    ]);
+
+    // Inline OR options in all_of both match
+    expect(map.get('CS310').map((b) => b.programId)).toEqual(['ds-major']);
+    expect(map.get('CS370').map((b) => b.programId)).toEqual(['ds-major']);
+
+    // pick_from respects minCourseCredits: ECO201 (0.5cr) matches, ART110 (0.25cr) does NOT match ds-major
+    expect(map.get('ECO201').map((b) => b.programId)).toEqual(['ds-major']);
+    expect(map.get('ART110').map((b) => b.programId)).toEqual(['gened-core']);
+
+    // Course matching only total_credits (COMM101 has WR only, not HUM/NS/QR, not in ds-major) has no entry
+    expect(map.get('COMM101')).toBeUndefined();
+  });
+
+  it('preserves selected program order, group display order, and safely ignores unknown or unloaded program IDs', () => {
+    const customMajor = {
+      id: 'physics-major',
+      name: 'Physics Major',
+      type: 'major',
+      groups: [
+        { id: 'phys-first', name: 'Intro Physics', type: 'all_of', courses: ['CS120'] },
+        { id: 'phys-second', name: 'Computational Physics', type: 'filter_credits', attributes: ['QR'], minCredits: 1 }
+      ]
+    };
+
+    const map = getCatalogProgramEligibility(
+      ['unloaded-prog', 'physics-major', 'cs-minor', 'cs-minor'],
+      [CS_MINOR, customMajor],
+      SAMPLE_CATALOG
+    );
+
+    const cs120Badges = map.get('CS120');
+    expect(cs120Badges.map((b) => b.programId)).toEqual(['physics-major', 'cs-minor']);
+    expect(cs120Badges[0].groups.map((g) => g.groupId)).toEqual(['phys-first', 'phys-second']);
+    expect(cs120Badges[0].meta.abbr).toBe('PM');
+    expect(cs120Badges[0].meta.typeLabel).toBe('Major');
+
+    expect(formatBadgeAriaLabel(cs120Badges[0], 'catalog')).toBe(
+      'Eligible for Physics Major (Major): Intro Physics, Computational Physics'
+    );
+  });
+
+  it('handles empty or unloaded catalogs gracefully and provides fallback metadata', () => {
+    expect(getCatalogProgramEligibility(['gened-core'], [], SAMPLE_CATALOG).size).toBe(0);
+    expect(getCatalogProgramEligibility(null, [GENED_PROGRAM], SAMPLE_CATALOG).size).toBe(0);
+    expect(getProgramMeta(null)).toEqual({
+      abbr: 'PRG',
+      shortName: 'Program',
+      color: '#89b4fa',
+      rgb: '137, 180, 250',
+      typeLabel: 'Program'
+    });
+  });
+});
+
+describe('Schedule Degree Audit Badge Attribution (Ticket #64)', () => {
+  const TOTAL_CREDITS_DS = {
+    ...DS_MAJOR,
+    groups: [
+      ...DS_MAJOR.groups,
+      { id: 'ds-total', name: 'Overall Credits', type: 'total_credits', minCredits: 120 }
+    ]
+  };
+
+  it('attaches coordId to matchedCourses and builds ordered attribution excluding total_credits', () => {
+    const schedule = createEmptySchedule();
+    schedule.degreePrograms = ['ds-major', 'gened-core'];
+    schedule.transferCourses = [
+      { code: 'AP-BIO', name: 'AP Biology', credits: 1, isTransfer: true, satisfiesCourse: 'BIO105' },
+      { code: 'ELEC-99', name: 'Unarticulated Elective', credits: 1, isTransfer: true, satisfiesCourse: null }
+    ];
+    schedule.years[0][0] = [
+      { code: 'CS120', name: 'Intro to Python', credits: 1 },
+      { code: 'COMM101', name: 'Public Speaking', credits: 0.5 }
+    ];
+
+    const audit = evaluateDegreeAudit({
+      schedule,
+      programsCatalog: [GENED_PROGRAM, TOTAL_CREDITS_DS],
+      catalogCourses: SAMPLE_CATALOG
+    });
+
+    const attrMap = buildCourseBadgeAttribution(audit);
+
+    // transfer-0 (AP-BIO -> BIO105) matches ds-major (pick_from) and gened-core (filter_credits NS) in selected program order
+    const transfer0 = attrMap.get('transfer-0');
+    expect(transfer0).toBeDefined();
+    expect(transfer0.map((b) => b.programId)).toEqual(['ds-major', 'gened-core']);
+    expect(transfer0[0].groups).toEqual([
+      { groupId: 'ds-domain', groupName: 'Domain Applications', groupType: 'pick_from', isSubstitution: false }
+    ]);
+    expect(transfer0[1].groups).toEqual([
+      { groupId: 'gened-ns', groupName: 'Natural Science', groupType: 'filter_credits', isSubstitution: false }
+    ]);
+
+    // transfer-1 (unarticulated ELEC-99) only enters total_credits, so no attribution badge
+    expect(attrMap.get('transfer-1')).toBeUndefined();
+
+    // term-0-0-0 (CS120) matches ds-major and gened-core
+    expect(attrMap.get('term-0-0-0').map((b) => b.programId)).toEqual(['ds-major', 'gened-core']);
+
+    // term-0-0-1 (COMM101) only matches total_credits -> excluded
+    expect(attrMap.get('term-0-0-1')).toBeUndefined();
+  });
+
+  it('tracks isSubstitution per group without mutating shared pool entries and produces no badges for waivers', () => {
+    const schedule = createEmptySchedule();
+    schedule.degreePrograms = ['gened-core', 'cs-minor'];
+    schedule.transferCourses = [
+      { code: 'ELEC-200', name: 'Transfer Algorithms', credits: 1, isTransfer: true, satisfiesCourse: null }
+    ];
+    // MATH101 placed first so it naturally satisfies gened-qr (1.0 cr quota) even with a redundant substitute override,
+    // AND substitutes for CS220 in cs-minor-core.
+    schedule.years[0][0] = [
+      { code: 'MATH101', name: 'Calculus I', credits: 1 },
+      { code: 'CS120', name: 'Intro to Python', credits: 1 }
+    ];
+    schedule.degreeOverrides = [
+      // Redundant substitute on gened-qr where MATH101 already matches filter_credits naturally -> isSubstitution must be false
+      { id: 'ov-nat', programId: 'gened-core', groupId: 'gened-qr', action: 'substitute', sourceCode: 'MATH101', note: 'Redundant' },
+      // True substitute on cs-minor-core (all_of) for CS220 using MATH101 -> isSubstitution must be true ONLY in cs-minor-core
+      { id: 'ov-sub-allof', programId: 'cs-minor', groupId: 'cs-minor-core', action: 'substitute', targetCode: 'CS220', sourceCode: 'MATH101', note: 'Math sub' },
+      // True substitute on cs-minor-electives (filter_credits) using unarticulated ELEC-200 -> isSubstitution true
+      { id: 'ov-sub-pool', programId: 'cs-minor', groupId: 'cs-minor-electives', action: 'substitute', sourceCode: 'ELEC-200', note: 'Transfer sub' },
+      // Waive gened-ns -> must produce zero course badges
+      { id: 'ov-waive', programId: 'gened-core', groupId: 'gened-ns', action: 'waive', note: 'Waived' }
+    ];
+
+    const audit = evaluateDegreeAudit({
+      schedule,
+      programsCatalog: [GENED_PROGRAM, CS_MINOR],
+      catalogCourses: SAMPLE_CATALOG
+    });
+
+    const attrMap = buildCourseBadgeAttribution(audit);
+
+    // term-0-0-0 (MATH101): natural in gened-qr (isSubstitution: false), substituted in cs-minor-core (isSubstitution: true)
+    const mathBadges = attrMap.get('term-0-0-0');
+    expect(mathBadges.map((b) => b.programId)).toEqual(['gened-core', 'cs-minor']);
+    expect(mathBadges[0].groups).toEqual([
+      { groupId: 'gened-qr', groupName: 'Quantitative Reasoning', groupType: 'filter_credits', isSubstitution: false }
+    ]);
+    expect(mathBadges[1].groups).toEqual([
+      { groupId: 'cs-minor-core', groupName: 'Core', groupType: 'all_of', isSubstitution: true }
+    ]);
+
+    // transfer-0 (ELEC-200): unarticulated transfer matched ONLY via substitute override in cs-minor-electives
+    const elecBadges = attrMap.get('transfer-0');
+    expect(elecBadges.map((b) => b.programId)).toEqual(['cs-minor']);
+    expect(elecBadges[0].groups).toEqual([
+      { groupId: 'cs-minor-electives', groupName: 'Electives', groupType: 'filter_credits', isSubstitution: true }
+    ]);
+
+    // Waived gened-ns should not grant badges to anything
+    expect(
+      Array.from(attrMap.values()).flat().flatMap((b) => b.groups).some((g) => g.groupId === 'gened-ns')
+    ).toBe(false);
+  });
+
+  it('excludes courses beyond full quotas or blocked by programConsumed / allowDoubleCount === false', () => {
+    const STRICT_MINOR = {
+      id: 'cs-minor',
+      name: 'Computer Science Minor',
+      type: 'minor',
+      groups: [
+        { id: 'cs-minor-pick1', name: 'Pick One', type: 'pick_from', courses: ['CS240', 'CS310'], minCourses: 1, allowDoubleCount: false }
+      ]
+    };
+    const SECOND_MINOR = {
+      id: 'math-minor',
+      name: 'Mathematics Minor',
+      type: 'minor',
+      groups: [
+        { id: 'math-minor-pick1', name: 'Applied Pick', type: 'pick_from', courses: ['CS240', 'CS320'], minCourses: 1, allowDoubleCount: false }
+      ]
+    };
+
+    const schedule = createEmptySchedule();
+    schedule.degreePrograms = ['cs-minor', 'math-minor'];
+    schedule.years[0][0] = [
+      { code: 'CS240', name: 'Cybersecurity', credits: 1 },
+      { code: 'CS310', name: 'Databases', credits: 1 }
+    ];
+
+    const audit = evaluateDegreeAudit({
+      schedule,
+      programsCatalog: [STRICT_MINOR, SECOND_MINOR],
+      catalogCourses: SAMPLE_CATALOG
+    });
+
+    const attrMap = buildCourseBadgeAttribution(audit);
+
+    // CS240 (term-0-0-0) satisfies cs-minor, and blocks math-minor via allowDoubleCount === false
+    expect(attrMap.get('term-0-0-0').map((b) => b.programId)).toEqual(['cs-minor']);
+    // CS310 (term-0-0-1) is beyond cs-minor's minCourses: 1 quota -> zero badges
+    expect(attrMap.get('term-0-0-1')).toBeUndefined();
+    expect(buildCourseBadgeAttribution(null).size).toBe(0);
+  });
+});
+
+describe('Per-Program Needed Course Codes (Ticket #65)', () => {
+  it('returns Map<programId, Set<string>> reflecting only unmet Requirement Groups per program and unions in getNeededCourseCodesForAudit', () => {
+    const schedule = createEmptySchedule();
+    schedule.degreePrograms = ['gened-core', 'cs-minor', 'ds-major'];
+    // Satisfy gened-qr (MATH101), cs-minor-core CS120 slot, and ds-foundations CS120 slot
+    schedule.years[0][0] = [
+      { code: 'MATH101', name: 'Calculus I', credits: 1 },
+      { code: 'CS120', name: 'Intro to Python', credits: 1 }
+    ];
+    // Waive cs-minor-core CS220 and cs-minor-electives so cs-minor is completely satisfied
+    schedule.degreeOverrides = [
+      { id: 'ov-1', programId: 'cs-minor', groupId: 'cs-minor-core', action: 'waive', targetCode: 'CS220' },
+      { id: 'ov-2', programId: 'cs-minor', groupId: 'cs-minor-electives', action: 'waive' }
+    ];
+
+    const catalogWithPrograms = [
+      GENED_PROGRAM,
+      CS_MINOR,
+      {
+        ...DS_MAJOR,
+        groups: [
+          { id: 'ds-foundations', name: 'Foundations', type: 'all_of', courses: ['CS120', 'CS220', ['CS310', 'CS370']] },
+          { id: 'ds-domain', name: 'Domain Applications', type: 'pick_from', courses: ['ECO201', 'ART110'], minCourseCredits: 0.5, minCredits: 0.5 }
+        ]
+      }
+    ];
+
+    const audit = evaluateDegreeAudit({
+      schedule,
+      programsCatalog: catalogWithPrograms,
+      catalogCourses: SAMPLE_CATALOG
+    });
+
+    const byProgram = getNeededCourseCodesByProgram(audit, catalogWithPrograms, SAMPLE_CATALOG);
+    expect(byProgram instanceof Map).toBe(true);
+
+    // gened-core: gened-qr is satisfied, so CS120/MATH215/MATH230 are NOT needed for gened-core;
+    // gened-hum and gened-ns remain unmet
+    const genedNeeded = byProgram.get('gened-core');
+    expect(genedNeeded.has('BIO105')).toBe(true);
+    expect(genedNeeded.has('ENG200')).toBe(true);
+    expect(genedNeeded.has('MATH215')).toBe(false);
+    expect(genedNeeded.has('CS120')).toBe(false);
+
+    // cs-minor is fully satisfied via CS120 + waivers -> empty Set
+    const csMinorNeeded = byProgram.get('cs-minor');
+    expect(csMinorNeeded).toBeInstanceOf(Set);
+    expect(csMinorNeeded.size).toBe(0);
+
+    // ds-major: CS120 already matched; CS220, CS310, CS370, ECO201 needed; ART110 (0.25cr < 0.5 minCourseCredits) excluded
+    const dsNeeded = byProgram.get('ds-major');
+    expect(dsNeeded.has('CS120')).toBe(false);
+    expect(dsNeeded.has('CS220')).toBe(true);
+    expect(dsNeeded.has('CS310')).toBe(true);
+    expect(dsNeeded.has('CS370')).toBe(true);
+    expect(dsNeeded.has('ECO201')).toBe(true);
+    expect(dsNeeded.has('ART110')).toBe(false);
+
+    // Union helper includes all needed codes across programs
+    const union = getNeededCourseCodesForAudit(audit, catalogWithPrograms, SAMPLE_CATALOG);
+    expect(union.has('BIO105')).toBe(true);
+    expect(union.has('CS220')).toBe(true);
+    expect(union.has('ECO201')).toBe(true);
+    expect(union.has('MATH215')).toBe(false);
+  });
+
+  it('returns an empty Map for null or malformed audit results', () => {
+    expect(getNeededCourseCodesByProgram(null, [GENED_PROGRAM], SAMPLE_CATALOG).size).toBe(0);
+    expect(getNeededCourseCodesByProgram({}, [GENED_PROGRAM], SAMPLE_CATALOG).size).toBe(0);
   });
 });

@@ -1,7 +1,7 @@
 import CourseCard from "./CourseCard";
 import { calculateCredits } from "../utils/scheduleMigration";
 
-function Term({ termLabel, termList, yearIndex, termIndex, onCourseClick, onInspectRequirement }) {
+function Term({ termLabel, termList, yearIndex, termIndex, onCourseClick, onInspectRequirement, onInspectProgramBadge }) {
     const termCredits = calculateCredits(termList);
     return (
         <div className="term">
@@ -13,10 +13,14 @@ function Term({ termLabel, termList, yearIndex, termIndex, onCourseClick, onInsp
             <div className="courseArea">
                 {termList.map((course) => (
                     <CourseCard 
-                        key={course.code} 
+                        key={course.coordId || course.code} 
                         course={course}
+                        degreeBadges={course.degreeBadges}
+                        badgeContext="schedule"
+                        surface="term"
                         onClickCourse={(courseData) => onCourseClick ? onCourseClick(courseData, [yearIndex, termIndex]) : undefined}
                         onInspectRequirement={onInspectRequirement}
+                        onInspectProgramBadge={onInspectProgramBadge}
                     />
                 ))}
             </div>
