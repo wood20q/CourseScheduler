@@ -490,6 +490,91 @@ function buildCatalogEntries(catalogCourses = []) {
 }
 
 /**
+ * Resolves the Set<string> of Catalog Course codes matching a Requirement Group definition.
+ * For `all_of`, when `groupResult` is provided, narrows to only its `remaining` slots.
+ */
+function getMatchingGroupCourseCodes(groupDef, catalogEntries, catalogByCode, groupResult = null) {
+  const codes = new Set();
+  if (!groupDef) return codes;
+
+  if (groupDef.type === 'all_of') {
+    if (groupResult) {
+      for (const slot of groupResult.slots || []) {
+        if (slot.status === 'remaining') {
+          for (const code of slot.options || []) {
+            if (code) codes.add(canonicalizeCode(code));
+          }
+        }
+      }
+    } else {
+      for (const item of groupDef.courses || []) {
+        const opts = Array.isArray(item) ? item : [item];
+        for (const opt of opts) {
+          if (opt) codes.add(canonicalizeCode(opt));
+        }
+      }
+    }
+  } else if (groupDef.type === 'pick_from') {
+    const minC = typeof groupDef.minCourseCredits === 'number' ? groupDef.minCourseCredits : null;
+    for (const raw of groupDef.courses || []) {
+      if (!raw) continue;
+      const code = canonicalizeCode(raw);
+      if (minC !== null) {
+        const cat = catalogByCode.get(code);
+        if (cat && cat.credits < minC) continue;
+      }
+      codes.add(code);
+    }
+  } else if (groupDef.type === 'filter_credits') {
+    for (const entry of catalogEntries) {
+      if (matchesFilterCriteria(entry, groupDef)) {
+        codes.add(entry.code);
+      }
+    }
+  }
+
+  return codes;
+}
+
+/**
+ * Upserts a Degree Program badge entry and deduplicated Requirement Group entry into a Map<key, Array>.
+ */
+function recordProgramGroupMatch(badgeMap, key, program, meta, group, isSubstitution = undefined) {
+  let programMatches = badgeMap.get(key);
+  if (!programMatches) {
+    programMatches = [];
+    badgeMap.set(key, programMatches);
+  }
+
+  let programEntry = programMatches.find((p) => p.programId === program.id);
+  if (!programEntry) {
+    programEntry = {
+      programId: program.id,
+      programName: program.name,
+      programType: program.type,
+      meta,
+      groups: []
+    };
+    programMatches.push(programEntry);
+  }
+
+  const existingGroup = programEntry.groups.find((g) => g.groupId === group.id);
+  if (!existingGroup) {
+    const groupEntry = {
+      groupId: group.id,
+      groupName: group.name,
+      groupType: group.type
+    };
+    if (isSubstitution !== undefined) {
+      groupEntry.isSubstitution = Boolean(isSubstitution);
+    }
+    programEntry.groups.push(groupEntry);
+  } else if (isSubstitution) {
+    existingGroup.isSubstitution = true;
+  }
+}
+
+/**
  * Computes static Requirement Group eligibility per Catalog Course across selected Degree Programs.
  * Matches all_of, pick_from (respecting minCourseCredits), and filter_credits in selected program
  * and group display order, excluding total_credits and totalCreditsMin.
@@ -514,56 +599,9 @@ export function getCatalogProgramEligibility(selectedProgramIds = [], programsCa
     for (const group of progDef.groups || []) {
       if (!group || group.type === 'total_credits') continue;
 
-      const matchingCodes = [];
-      if (group.type === 'all_of') {
-        for (const item of group.courses || []) {
-          const opts = Array.isArray(item) ? item : [item];
-          for (const opt of opts) {
-            if (opt) matchingCodes.push(canonicalizeCode(opt));
-          }
-        }
-      } else if (group.type === 'pick_from') {
-        const minC = typeof group.minCourseCredits === 'number' ? group.minCourseCredits : null;
-        for (const raw of group.courses || []) {
-          if (!raw) continue;
-          const code = canonicalizeCode(raw);
-          if (minC !== null) {
-            const cat = catalogByCode.get(code);
-            if (cat && cat.credits < minC) continue;
-          }
-          matchingCodes.push(code);
-        }
-      } else if (group.type === 'filter_credits') {
-        for (const entry of catalogEntries) {
-          if (matchesFilterCriteria(entry, group)) {
-            matchingCodes.push(entry.code);
-          }
-        }
-      }
-
-      for (const code of new Set(matchingCodes)) {
-        if (!eligMap.has(code)) {
-          eligMap.set(code, []);
-        }
-        const list = eligMap.get(code);
-        let existing = list.find((item) => item.programId === progDef.id);
-        if (!existing) {
-          existing = {
-            programId: progDef.id,
-            programName: progDef.name,
-            programType: progDef.type,
-            meta,
-            groups: []
-          };
-          list.push(existing);
-        }
-        if (!existing.groups.some((g) => g.groupId === group.id)) {
-          existing.groups.push({
-            groupId: group.id,
-            groupName: group.name,
-            groupType: group.type
-          });
-        }
+      const matchingCodes = getMatchingGroupCourseCodes(group, catalogEntries, catalogByCode);
+      for (const code of matchingCodes) {
+        recordProgramGroupMatch(eligMap, code, progDef, meta, group);
       }
     }
   }
@@ -596,29 +634,9 @@ export function getNeededCourseCodesByProgram(auditResult, programsCatalog = [],
       const groupDef = groupDefMap.get(groupResult.id);
       if (!groupDef) continue;
 
-      if (groupResult.type === 'all_of') {
-        for (const slot of groupResult.slots || []) {
-          if (slot.status === 'remaining') {
-            for (const code of slot.options) neededCodes.add(code);
-          }
-        }
-      } else if (groupResult.type === 'pick_from') {
-        const minC = typeof groupDef.minCourseCredits === 'number' ? groupDef.minCourseCredits : null;
-        for (const raw of groupDef.courses || []) {
-          if (!raw) continue;
-          const code = canonicalizeCode(raw);
-          if (minC !== null) {
-            const cat = catalogByCode.get(code);
-            if (cat && cat.credits < minC) continue;
-          }
-          neededCodes.add(code);
-        }
-      } else if (groupResult.type === 'filter_credits') {
-        for (const entry of catalogEntries) {
-          if (matchesFilterCriteria(entry, groupDef)) {
-            neededCodes.add(entry.code);
-          }
-        }
+      const matchedCodes = getMatchingGroupCourseCodes(groupDef, catalogEntries, catalogByCode, groupResult);
+      for (const code of matchedCodes) {
+        neededCodes.add(code);
       }
     }
   }
@@ -627,17 +645,25 @@ export function getNeededCourseCodesByProgram(auditResult, programsCatalog = [],
 }
 
 /**
- * Computes the union set of Catalog Course codes that can satisfy at least one currently unmet Requirement Group.
+ * Combines a Map<programId, Set<string>> of needed course codes into a single union Set<string>.
  */
-export function getNeededCourseCodesForAudit(auditResult, programsCatalog = [], catalogCourses = []) {
+export function unionNeededCourseCodes(neededCodesByProgram) {
   const neededCodes = new Set();
-  const byProgram = getNeededCourseCodesByProgram(auditResult, programsCatalog, catalogCourses);
-  for (const codes of byProgram.values()) {
+  if (!neededCodesByProgram) return neededCodes;
+  for (const codes of neededCodesByProgram.values()) {
     for (const code of codes) {
       neededCodes.add(code);
     }
   }
   return neededCodes;
+}
+
+/**
+ * Computes the union set of Catalog Course codes that can satisfy at least one currently unmet Requirement Group.
+ */
+export function getNeededCourseCodesForAudit(auditResult, programsCatalog = [], catalogCourses = []) {
+  const byProgram = getNeededCourseCodesByProgram(auditResult, programsCatalog, catalogCourses);
+  return unionNeededCourseCodes(byProgram);
 }
 
 /**
@@ -660,35 +686,14 @@ export function buildCourseBadgeAttribution(degreeAudit) {
       for (const matched of group.matchedCourses || []) {
         if (!matched || !matched.coordId) continue;
 
-        let programMatches = attributionMap.get(matched.coordId);
-        if (!programMatches) {
-          programMatches = [];
-          attributionMap.set(matched.coordId, programMatches);
-        }
-
-        let programEntry = programMatches.find((p) => p.programId === prog.id);
-        if (!programEntry) {
-          programEntry = {
-            programId: prog.id,
-            programName: prog.name,
-            programType: prog.type,
-            meta,
-            groups: []
-          };
-          programMatches.push(programEntry);
-        }
-
-        const existingGroup = programEntry.groups.find((g) => g.groupId === group.id);
-        if (!existingGroup) {
-          programEntry.groups.push({
-            groupId: group.id,
-            groupName: group.name,
-            groupType: group.type,
-            isSubstitution: Boolean(matched.isSubstitution)
-          });
-        } else if (matched.isSubstitution) {
-          existingGroup.isSubstitution = true;
-        }
+        recordProgramGroupMatch(
+          attributionMap,
+          matched.coordId,
+          prog,
+          meta,
+          group,
+          Boolean(matched.isSubstitution)
+        );
       }
     }
   }

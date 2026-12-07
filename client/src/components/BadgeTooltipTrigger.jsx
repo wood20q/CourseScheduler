@@ -136,8 +136,8 @@ function BadgeTooltipTrigger({
       Math.max(rect.left + rect.width / 2, 140),
       Math.max(140, viewportWidth - 140)
     );
-    const placeBelow = rect.top > 0 && rect.top < 72;
-    const topPos = placeBelow ? rect.bottom + 8 : Math.max(rect.top - 8, 12);
+    const placeBelow = rect.top < 72;
+    const topPos = placeBelow ? Math.max(rect.bottom + 8, 12) : Math.max(rect.top - 8, 12);
 
     tooltipElement = createPortal(
       <div

@@ -87,16 +87,24 @@ export function formatBadgeGroups(badge) {
 }
 
 /**
+ * Builds structured display parts and full accessible text for a Requirement Satisfaction Badge.
+ */
+export function getBadgeSummary(badge, context = 'catalog') {
+  const prefix = context === 'catalog' ? 'Eligible for' : 'Satisfies';
+  const programName = badge?.programName || 'Program';
+  const typeLabel = badge?.meta?.typeLabel || 'Program';
+  const groupsText = formatBadgeGroups(badge);
+  const label = groupsText
+    ? `${prefix} ${programName} (${typeLabel}): ${groupsText}`
+    : `${prefix} ${programName} (${typeLabel})`;
+  return { prefix, programName, typeLabel, groupsText, label };
+}
+
+/**
  * Formats an accessible label describing a Requirement Satisfaction Badge match.
  */
 export function formatBadgeAriaLabel(badge, context = 'catalog') {
-  const prefix = context === 'catalog' ? 'Eligible for' : 'Satisfies';
-  const typeLabel = badge?.meta?.typeLabel || 'Program';
-  const groupsText = formatBadgeGroups(badge);
-  if (!groupsText) {
-    return `${prefix} ${badge?.programName || 'Program'} (${typeLabel})`;
-  }
-  return `${prefix} ${badge?.programName || 'Program'} (${typeLabel}): ${groupsText}`;
+  return getBadgeSummary(badge, context).label;
 }
 
 /**
@@ -106,11 +114,10 @@ export function formatOverflowBadgeAriaLabel(overflowBadges = []) {
   const count = overflowBadges.length;
   const details = overflowBadges
     .map((badge) => {
-      const typeLabel = badge?.meta?.typeLabel || 'Program';
-      const groupsText = formatBadgeGroups(badge);
+      const { programName, typeLabel, groupsText } = getBadgeSummary(badge);
       return groupsText
-        ? `${badge?.programName || 'Program'} (${typeLabel}: ${groupsText})`
-        : `${badge?.programName || 'Program'} (${typeLabel})`;
+        ? `${programName} (${typeLabel}: ${groupsText})`
+        : `${programName} (${typeLabel})`;
     })
     .join('; ');
   const noun = count === 1 ? 'program' : 'programs';

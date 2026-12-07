@@ -176,6 +176,35 @@ describe('Requirement Satisfaction Badge Portal Tooltips (Ticket #66)', () => {
     expect(bottomTooltip).toHaveStyle({ position: 'fixed', left: '140px', top: '58px' });
     fireEvent.blur(termGePill);
 
+    // At or partially above top viewport edge (rect.top <= 0) flips below and clamps top >= 12px
+    vi.spyOn(termGePill, 'getBoundingClientRect').mockReturnValue({
+      left: 200,
+      top: 0,
+      width: 40,
+      height: 20,
+      right: 240,
+      bottom: 20,
+    });
+    fireEvent.focus(termGePill);
+    const flushTopTooltip = screen.getByRole('tooltip');
+    expect(flushTopTooltip).toHaveClass('placement-bottom');
+    expect(flushTopTooltip).toHaveStyle({ position: 'fixed', left: '220px', top: '28px' });
+    fireEvent.blur(termGePill);
+
+    vi.spyOn(termGePill, 'getBoundingClientRect').mockReturnValue({
+      left: 200,
+      top: -16,
+      width: 40,
+      height: 20,
+      right: 240,
+      bottom: 0,
+    });
+    fireEvent.focus(termGePill);
+    const aboveTopTooltip = screen.getByRole('tooltip');
+    expect(aboveTopTooltip).toHaveClass('placement-bottom');
+    expect(aboveTopTooltip).toHaveStyle({ position: 'fixed', left: '220px', top: '12px' });
+    fireEvent.blur(termGePill);
+
     // Articulated Transfer Course card tooltip
     const apCsCard = within(transferGrid).getByRole('heading', { name: 'AP-CS' }).closest('.course');
     const apCsPill = within(apCsCard).getByRole('button', {

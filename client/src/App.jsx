@@ -29,6 +29,7 @@ import {
   evaluateDegreeAudit,
   getCatalogProgramEligibility,
   getNeededCourseCodesByProgram,
+  unionNeededCourseCodes,
   buildCourseBadgeAttribution
 } from './utils/degreeAudit'
 import { getProgramMeta } from './utils/badgeMeta'
@@ -157,11 +158,7 @@ function App() {
   }, [degreeAudit, degreeProgramsCatalog, catalogWithRules])
 
   const neededCourseCodes = useMemo(() => {
-    const union = new Set()
-    for (const codes of neededCodesByProgram.values()) {
-      for (const code of codes) union.add(code)
-    }
-    return union
+    return unionNeededCourseCodes(neededCodesByProgram)
   }, [neededCodesByProgram])
 
   const selectedPrograms = useMemo(() => {
