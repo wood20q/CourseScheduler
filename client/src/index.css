@@ -1826,6 +1826,68 @@ main,
   margin-top: 0.4rem;
 }
 
+.program-filter-chips {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding-bottom: 0.65rem;
+}
+
+.program-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.58rem;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  background: linear-gradient(rgba(var(--chip-rgb), 0.12), rgba(var(--chip-rgb), 0.12)), var(--crust, #11111b);
+  color: var(--chip-color, var(--text));
+  border: 1px solid rgba(var(--chip-rgb), 0.55);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, filter 0.15s ease;
+}
+
+.program-filter-chip:hover {
+  filter: brightness(1.1);
+  border-color: var(--chip-color, var(--text));
+}
+
+.program-filter-chip.active {
+  background: var(--chip-color, var(--blue));
+  color: var(--crust, #11111b);
+  border-color: var(--chip-color, var(--blue));
+}
+
+.program-filter-chip:focus-visible {
+  outline: 2px solid var(--chip-color, var(--blue));
+  outline-offset: 2px;
+}
+
+.btn-clear-filters {
+  margin-top: 0.65rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--mauve, #cba6f7);
+  background: var(--surface1, #45475a);
+  color: var(--text, #cdd6f4);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-style: normal;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-clear-filters:hover {
+  background: var(--mauve, #cba6f7);
+  color: var(--crust, #11111b);
+}
+
 .degreeAuditDrawer {
   width: 350px;
   max-width: 350px;

@@ -562,16 +562,21 @@ export function getCatalogProgramEligibility(selectedProgramIds = [], programsCa
 }
 
 /**
- * Computes the set of Catalog Course codes that can satisfy at least one currently unmet Requirement Group.
+ * Computes Map<programId, Set<string>> of Catalog Course codes that can satisfy at least one
+ * currently unmet Requirement Group within each audited Degree Program.
  */
-export function getNeededCourseCodesForAudit(auditResult, programsCatalog = [], catalogCourses = []) {
-  const neededCodes = new Set();
-  if (!auditResult || !Array.isArray(auditResult.programs)) return neededCodes;
+export function getNeededCourseCodesByProgram(auditResult, programsCatalog = [], catalogCourses = []) {
+  const byProgram = new Map();
+  if (!auditResult || !Array.isArray(auditResult.programs)) return byProgram;
 
   const programMap = new Map((programsCatalog || []).map((p) => [p.id, p]));
   const catalogEntries = buildCatalogEntries(catalogCourses);
+  const catalogByCode = new Map(catalogEntries.map((e) => [e.code, e]));
 
   for (const progResult of auditResult.programs) {
+    const neededCodes = new Set();
+    byProgram.set(progResult.id, neededCodes);
+
     const programDef = programMap.get(progResult.id);
     if (!programDef) continue;
     const groupDefMap = new Map((programDef.groups || []).map((g) => [g.id, g]));
@@ -588,8 +593,15 @@ export function getNeededCourseCodesForAudit(auditResult, programsCatalog = [], 
           }
         }
       } else if (groupResult.type === 'pick_from') {
-        for (const code of groupDef.courses || []) {
-          neededCodes.add(canonicalizeCode(code));
+        const minC = typeof groupDef.minCourseCredits === 'number' ? groupDef.minCourseCredits : null;
+        for (const raw of groupDef.courses || []) {
+          if (!raw) continue;
+          const code = canonicalizeCode(raw);
+          if (minC !== null) {
+            const cat = catalogByCode.get(code);
+            if (cat && cat.credits < minC) continue;
+          }
+          neededCodes.add(code);
         }
       } else if (groupResult.type === 'filter_credits') {
         for (const entry of catalogEntries) {
@@ -601,5 +613,19 @@ export function getNeededCourseCodesForAudit(auditResult, programsCatalog = [], 
     }
   }
 
+  return byProgram;
+}
+
+/**
+ * Computes the union set of Catalog Course codes that can satisfy at least one currently unmet Requirement Group.
+ */
+export function getNeededCourseCodesForAudit(auditResult, programsCatalog = [], catalogCourses = []) {
+  const neededCodes = new Set();
+  const byProgram = getNeededCourseCodesByProgram(auditResult, programsCatalog, catalogCourses);
+  for (const codes of byProgram.values()) {
+    for (const code of codes) {
+      neededCodes.add(code);
+    }
+  }
   return neededCodes;
 }
