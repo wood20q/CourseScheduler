@@ -161,6 +161,51 @@ Every scheduled course and eligible **Catalog Course** displays color-coded **Re
 
 ---
 
+## 🏗️ Architecture & Design Decisions
+
+CourseScheduler separates pure domain rules on the client from catalog persistence on the backend. Student **Schedule**s stay private in browser storage, while the server supplies shared **Catalog Course**s and **Degree Program** templates.
+
+```mermaid
+flowchart LR
+    UI["React UI Components"] --> App["App.jsx + useScheduleSharing"]
+    App --> Engine["Pure Domain Engines (requirementEngine, degreeAudit, scheduleMigration, badgeMeta)"]
+    App --> Store["Browser localStorage & JSON Schedule Snapshots"]
+    App --> API["Express API (/api/courses, /api/programs)"]
+    API --> DB["SQLite + Sequelize Hooks (Fallback: initialCourses & degreePrograms)"]
+```
+
+### Design Patterns
+
+- **Pure Domain Engine + Thin UI Components:** Prerequisite/corequisite DNF evaluation (`client/src/utils/requirementEngine.js`), **Degree Audit** evaluation and badge attribution (`client/src/utils/degreeAudit.js`), badge metadata mapping (`client/src/utils/badgeMeta.js`), and schedule transitions (`client/src/utils/scheduleMigration.js`) live in framework-agnostic modules. `App.jsx` memoizes derived views (`validationResult`, `degreeAudit`, `scheduleAttributionMap`, `catalogEligibilityMap`, `neededCodesByProgram`) and keeps presentational components stateless where practical.
+- **Canonical DNF Boolean Representation:** Course prerequisites and corequisites use Disjunctive Normal Form (`Array<Array<string>>`) as a shared AST across SQLite `JSON` columns (`server/models/course.js`), server normalization (`server/courseUtils.js`), and client evaluation (`normalizeDNF` / `evaluateDNF`).
+- **Strategy + Priority Consumption in `Degree Audit`:** `evaluateDegreeAudit()` evaluates four **Requirement Group** strategies (`all_of`, `pick_from`, `filter_credits`, `total_credits`) in fixed `GROUP_PRIORITY` order, threading `programConsumed` and `crossProgramConsumed` sets to enforce intra-program non-double-counting and **Degree Requirement Override** substitutions.
+- **View-Model Enrichment via Coordinate Keys (`coordId`):** Rather than storing derived UI flags inside persisted **Schedule** JSON, `App.jsx` assigns deterministic coordinate IDs (`transfer-${cIdx}`, `term-${yIdx}-${tIdx}-${cIdx}`) when enriching `TransferCreditsSection`, `Term`, and `CourseCard` with requirement diagnostics and **Requirement Satisfaction Badge**s.
+- **State Proxy Hook for Non-Destructive Read-Only Mode:** `useScheduleSharing` (`client/src/hooks/useScheduleSharing.js`) exposes `displayedSchedule`, `displayedStudentName`, `isReadOnly`, and `whenEditable(fn)` to swap an imported **Schedule Snapshot** in memory without overwriting the user's saved `localStorage` schedule.
+- **Schema Adapter / Lazy Migration:** `migrateSchedule()` transparently upgrades legacy 4×3 term arrays (`years[4][3]`) to the modern `{ transferCourses, years, degreePrograms, degreeOverrides }` structure on initial load and file import.
+- **Portal + Custom Event Coordination (`BadgeTooltipTrigger`):** Tooltips mount into `document.body` via `createPortal` so they aren't clipped by scrollable **Term** containers or sidebar `overflow` bounds, and broadcast a lightweight `window` custom event (`degree-badge-tooltip-open`) to dismiss sibling tooltips without lifting global tooltip state into `App.jsx`.
+- **Sequelize Model Lifecycle Hooks:** `server/models/course.js` uses `beforeValidate`, `beforeSave`, and `beforeBulkCreate` hooks to canonicalize course codes, normalize boolean rules to DNF, verify catalog referential integrity, and reject prerequisite cycles while permitting **Mutual Corequisite** pairings.
+
+### Technical Decisions & ADRs
+
+Architecture Decision Records are documented under [`docs/adr/`](docs/adr/):
+
+- **[ADR 0001 — Separate Transfer Credits Container and Schema Migration](docs/adr/0001-transfer-courses-and-pre-college-credits.md):** Models pre-college credit and **Course Equivalency** (`satisfiesCourse`) in a dedicated **Transfer Credits Section** above Year 1 instead of overloading a regular academic **Term**, while isolating student data in `localStorage` and `.json` **Schedule Snapshot**s.
+- **[ADR 0002 — Catalog Requirements DNF Schema & Referential Validation](docs/adr/0002-catalog-requirements-dnf-and-validation.md):** Stores prerequisites/corequisites as `DataTypes.JSON` DNF arrays rather than normalized SQL join tables, paired with model hooks and `409 Conflict` checks on downstream dependents.
+- **Audit-Driven Scheduled Badges vs. Catalog Eligibility Badges:** Placed **Transfer Course**s, term courses, and substituted courses render actual **Degree Audit** attribution (`buildCourseBadgeAttribution`), while unscheduled **Catalog Course**s compute potential matches (`getCatalogProgramEligibility`) against open and matching **Requirement Group**s.
+- **Serverless-Resilient API Routing (`server/index.js` & `vercel.json`):** Supports both `/api/*` and bare `/*` paths to match Vercel service rewrites, and falls back to in-memory `initialCourses.js` reads if SQLite initialization fails in read-only deployment environments.
+
+### Architecture Tradeoffs
+
+| Technical Decision | Benefit | Tradeoff / Cost | Mitigation / Evolution Path |
+| :--- | :--- | :--- | :--- |
+| **Client-side `localStorage` persistence** | Zero auth complexity, full student privacy, instant offline edits | No automatic multi-device sync | Exportable `schemaVersion: 2` **Schedule Snapshot** `.json` files and **Read-Only Mode** |
+| **JSON DNF columns instead of SQL join tables** | Single-query catalog fetches; identical rule format on client and server | No native SQL foreign keys or cascade deletes across referenced codes | Application-level Sequelize validation hooks + explicit `409 Conflict` dependency checks |
+| **Greedy priority attribution (`GROUP_PRIORITY`) vs. global solver** | Fast (`O(courses × groups)`), deterministic, and easy to explain on cards and in tooltips | If one course qualifies for two non-double-counted groups in one program, priority order picks first rather than optimizing globally | Advisor **Degree Requirement Override**s (`Waive` / `Substitute`) let users assign explicit substitutions |
+| **Static `server/degreePrograms.js` templates vs. DB table** | Version-controlled rule schemas with zero migration friction for nested groups | Editing or adding **Degree Program**s requires a code deployment | Move templates into a database table if an admin program-authoring UI is added |
+| **SQLite + static seed fallback on Vercel** | Minimal local setup and single-repo `vercel.json` deployment | Local SQLite writes do not persist across stateless serverless cold starts | Swap Sequelize's SQLite dialect for managed Postgres for persistent production writes |
+
+---
+
 ## 🛠️ Project Structure
 
 ```text
