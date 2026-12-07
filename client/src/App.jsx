@@ -28,9 +28,10 @@ import { validateSchedule } from './utils/requirementEngine'
 import {
   evaluateDegreeAudit,
   getCatalogProgramEligibility,
-  getNeededCourseCodesForAudit,
+  getNeededCourseCodesByProgram,
   buildCourseBadgeAttribution
 } from './utils/degreeAudit'
+import { getProgramMeta } from './utils/badgeMeta'
 import { useScheduleSharing } from './hooks/useScheduleSharing'
 
 function App() {
@@ -149,9 +150,40 @@ function App() {
     })
   }, [displayedSchedule, degreeProgramsCatalog, catalogWithRules])
 
-  const neededCourseCodes = useMemo(() => {
-    return getNeededCourseCodesForAudit(degreeAudit, degreeProgramsCatalog, catalogWithRules)
+  const neededCodesByProgram = useMemo(() => {
+    return getNeededCourseCodesByProgram(degreeAudit, degreeProgramsCatalog, catalogWithRules)
   }, [degreeAudit, degreeProgramsCatalog, catalogWithRules])
+
+  const neededCourseCodes = useMemo(() => {
+    const union = new Set()
+    for (const codes of neededCodesByProgram.values()) {
+      for (const code of codes) union.add(code)
+    }
+    return union
+  }, [neededCodesByProgram])
+
+  const selectedPrograms = useMemo(() => {
+    const selectedIds = Array.isArray(displayedSchedule.degreePrograms)
+      ? displayedSchedule.degreePrograms
+      : []
+    const catalogById = new Map((degreeProgramsCatalog || []).map((p) => [p.id, p]))
+    const auditById = new Map((degreeAudit?.programs || []).map((p) => [p.id, p]))
+    const seen = new Set()
+    const resolved = []
+    for (const id of selectedIds) {
+      if (!id || seen.has(id)) continue
+      seen.add(id)
+      const prog = catalogById.get(id) || auditById.get(id)
+      if (!prog) continue
+      resolved.push({
+        id: prog.id,
+        name: prog.name,
+        type: prog.type,
+        meta: getProgramMeta(prog)
+      })
+    }
+    return resolved
+  }, [displayedSchedule.degreePrograms, degreeProgramsCatalog, degreeAudit])
 
   // Static catalog eligibility depends only on selected programs + catalog definitions, not Schedule placements
   const catalogEligibilityMap = useMemo(() => {
@@ -429,6 +461,8 @@ function App() {
               schedule={allScheduledCourses}
               isReadOnly={isReadOnly}
               neededCourseCodes={neededCourseCodes}
+              neededCodesByProgram={neededCodesByProgram}
+              selectedPrograms={selectedPrograms}
               openGroupCount={openRequirementGroupCount}
               catalogEligibilityMap={catalogEligibilityMap}
             />

@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { evaluateDegreeAudit, getCatalogProgramEligibility, buildCourseBadgeAttribution } from '../utils/degreeAudit';
+import {
+  evaluateDegreeAudit,
+  getCatalogProgramEligibility,
+  getNeededCourseCodesByProgram,
+  getNeededCourseCodesForAudit,
+  buildCourseBadgeAttribution
+} from '../utils/degreeAudit';
 import { getProgramMeta, formatBadgeAriaLabel } from '../utils/badgeMeta';
 import { createEmptySchedule } from '../utils/scheduleMigration';
 
@@ -490,5 +496,77 @@ describe('Schedule Degree Audit Badge Attribution (Ticket #64)', () => {
     // CS310 (term-0-0-1) is beyond cs-minor's minCourses: 1 quota -> zero badges
     expect(attrMap.get('term-0-0-1')).toBeUndefined();
     expect(buildCourseBadgeAttribution(null).size).toBe(0);
+  });
+});
+
+describe('Per-Program Needed Course Codes (Ticket #65)', () => {
+  it('returns Map<programId, Set<string>> reflecting only unmet Requirement Groups per program and unions in getNeededCourseCodesForAudit', () => {
+    const schedule = createEmptySchedule();
+    schedule.degreePrograms = ['gened-core', 'cs-minor', 'ds-major'];
+    // Satisfy gened-qr (MATH101), cs-minor-core CS120 slot, and ds-foundations CS120 slot
+    schedule.years[0][0] = [
+      { code: 'MATH101', name: 'Calculus I', credits: 1 },
+      { code: 'CS120', name: 'Intro to Python', credits: 1 }
+    ];
+    // Waive cs-minor-core CS220 and cs-minor-electives so cs-minor is completely satisfied
+    schedule.degreeOverrides = [
+      { id: 'ov-1', programId: 'cs-minor', groupId: 'cs-minor-core', action: 'waive', targetCode: 'CS220' },
+      { id: 'ov-2', programId: 'cs-minor', groupId: 'cs-minor-electives', action: 'waive' }
+    ];
+
+    const catalogWithPrograms = [
+      GENED_PROGRAM,
+      CS_MINOR,
+      {
+        ...DS_MAJOR,
+        groups: [
+          { id: 'ds-foundations', name: 'Foundations', type: 'all_of', courses: ['CS120', 'CS220', ['CS310', 'CS370']] },
+          { id: 'ds-domain', name: 'Domain Applications', type: 'pick_from', courses: ['ECO201', 'ART110'], minCourseCredits: 0.5, minCredits: 0.5 }
+        ]
+      }
+    ];
+
+    const audit = evaluateDegreeAudit({
+      schedule,
+      programsCatalog: catalogWithPrograms,
+      catalogCourses: SAMPLE_CATALOG
+    });
+
+    const byProgram = getNeededCourseCodesByProgram(audit, catalogWithPrograms, SAMPLE_CATALOG);
+    expect(byProgram instanceof Map).toBe(true);
+
+    // gened-core: gened-qr is satisfied, so CS120/MATH215/MATH230 are NOT needed for gened-core;
+    // gened-hum and gened-ns remain unmet
+    const genedNeeded = byProgram.get('gened-core');
+    expect(genedNeeded.has('BIO105')).toBe(true);
+    expect(genedNeeded.has('ENG200')).toBe(true);
+    expect(genedNeeded.has('MATH215')).toBe(false);
+    expect(genedNeeded.has('CS120')).toBe(false);
+
+    // cs-minor is fully satisfied via CS120 + waivers -> empty Set
+    const csMinorNeeded = byProgram.get('cs-minor');
+    expect(csMinorNeeded).toBeInstanceOf(Set);
+    expect(csMinorNeeded.size).toBe(0);
+
+    // ds-major: CS120 already matched; CS220, CS310, CS370, ECO201 needed; ART110 (0.25cr < 0.5 minCourseCredits) excluded
+    const dsNeeded = byProgram.get('ds-major');
+    expect(dsNeeded.has('CS120')).toBe(false);
+    expect(dsNeeded.has('CS220')).toBe(true);
+    expect(dsNeeded.has('CS310')).toBe(true);
+    expect(dsNeeded.has('CS370')).toBe(true);
+    expect(dsNeeded.has('ECO201')).toBe(true);
+    expect(dsNeeded.has('ART110')).toBe(false);
+
+    // Union helper includes all needed codes across programs
+    const union = getNeededCourseCodesForAudit(audit, catalogWithPrograms, SAMPLE_CATALOG);
+    expect(union.has('BIO105')).toBe(true);
+    expect(union.has('CS220')).toBe(true);
+    expect(union.has('ECO201')).toBe(true);
+    expect(union.has('MATH215')).toBe(false);
+  });
+
+  it('returns an empty Map for null or malformed audit results', () => {
+    expect(getNeededCourseCodesByProgram(null, [GENED_PROGRAM], SAMPLE_CATALOG).size).toBe(0);
+    expect(getNeededCourseCodesByProgram({}, [GENED_PROGRAM], SAMPLE_CATALOG).size).toBe(0);
   });
 });
