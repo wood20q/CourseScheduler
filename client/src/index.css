@@ -311,12 +311,56 @@ main,
   word-break: break-word;
 }
 
-.course .name { 
+.course.has-degree-badges {
+  grid-template-areas: 
+    "courseName courseName"
+    "courseCode courseCredits"
+    "courseBadges courseBadges"
+    "courseDescription courseDescription"
+    "addCourseButton addCourseButton";
+}
+
+.course .courseHeader {
   grid-area: courseName;
+}
+.course .name { 
   font-size: 1.25em;
 }
 .course .code { grid-area: courseCode; }
 .course .credits { grid-area: courseCredits; }
+.course .degree-badges {
+  grid-area: courseBadges;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.32rem;
+}
+.degree-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  /* Dark crust-blended tint guarantees >= 4.5:1 WCAG AA contrast for all Mocha accent colors */
+  background: linear-gradient(rgba(var(--badge-rgb), 0.14), rgba(var(--badge-rgb), 0.14)), var(--crust, #11111b);
+  color: var(--badge-color);
+  border: 1px solid rgba(var(--badge-rgb), 0.55);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 0.12s ease, border-color 0.12s ease;
+}
+.degree-badge-pill:hover {
+  filter: brightness(1.1);
+  border-color: var(--badge-color);
+}
+.degree-badge-pill:focus-visible {
+  outline: 2px solid var(--badge-color, var(--blue));
+  outline-offset: 2px;
+}
 .course .description { grid-area: courseDescription; }
 .course .addCourse {
   grid-area: addCourseButton;
