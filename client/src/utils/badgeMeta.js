@@ -80,7 +80,7 @@ export function getProgramMeta(program) {
   };
 }
 
-function formatBadgeGroups(badge) {
+export function formatBadgeGroups(badge) {
   return (badge?.groups || [])
     .map((g) => (g.isSubstitution ? `${g.groupName} (via substitution)` : g.groupName))
     .join(', ');

@@ -1,5 +1,41 @@
 import RequirementFlag from './RequirementFlag';
-import { formatBadgeAriaLabel, formatOverflowBadgeAriaLabel } from '../utils/badgeMeta';
+import BadgeTooltipTrigger from './BadgeTooltipTrigger';
+import {
+    formatBadgeAriaLabel,
+    formatBadgeGroups,
+    formatOverflowBadgeAriaLabel,
+} from '../utils/badgeMeta';
+
+function BadgeTooltipList({ badges, badgeContext, heading = null }) {
+    return (
+        <div className="degree-badge-tooltip-list">
+            {heading && <div className="degree-badge-tooltip-heading">{heading}</div>}
+            {badges.map((badge) => {
+                const prefix = badgeContext === 'catalog' ? 'Eligible for' : 'Satisfies';
+                const typeLabel = badge?.meta?.typeLabel || 'Program';
+                const groupsText = formatBadgeGroups(badge);
+                return (
+                    <div key={badge.programId} className="degree-badge-tooltip-row">
+                        <span
+                            className="degree-badge-tooltip-dot"
+                            style={{ backgroundColor: badge?.meta?.color || 'var(--blue)' }}
+                            aria-hidden="true"
+                        />
+                        <span className="degree-badge-tooltip-text">
+                            {prefix} <strong>{badge?.programName || 'Program'}</strong> ({typeLabel})
+                            {groupsText ? (
+                                <>
+                                    {': '}
+                                    <span className="degree-badge-tooltip-groups">{groupsText}</span>
+                                </>
+                            ) : null}
+                        </span>
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
 
 function CourseCard({ 
     course,
@@ -59,33 +95,34 @@ function CourseCard({
             {degreeBadges.length > 0 && (
                 <div className="degree-badges" onClick={(e) => e.stopPropagation()}>
                     {visibleBadges.map((badge) => (
-                        <button
+                        <BadgeTooltipTrigger
                             key={badge.programId}
-                            type="button"
                             className="degree-badge-pill"
                             style={{
                                 '--badge-color': badge.meta.color,
                                 '--badge-rgb': badge.meta.rgb,
                             }}
-                            aria-label={formatBadgeAriaLabel(badge, badgeContext)}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                            }}
+                            ariaLabel={formatBadgeAriaLabel(badge, badgeContext)}
+                            tooltipContent={<BadgeTooltipList badges={[badge]} badgeContext={badgeContext} />}
                         >
                             {isTermSurface ? badge.meta.abbr : badge.meta.shortName}
-                        </button>
+                        </BadgeTooltipTrigger>
                     ))}
                     {overflowBadges.length > 0 && (
-                        <button
-                            type="button"
+                        <BadgeTooltipTrigger
                             className="degree-badge-pill degree-badge-overflow"
-                            aria-label={formatOverflowBadgeAriaLabel(overflowBadges)}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                            }}
+                            ariaLabel={formatOverflowBadgeAriaLabel(overflowBadges)}
+                            pinnable
+                            tooltipContent={
+                                <BadgeTooltipList
+                                    badges={overflowBadges}
+                                    badgeContext={badgeContext}
+                                    heading="More Matching Programs"
+                                />
+                            }
                         >
                             +{overflowBadges.length}
-                        </button>
+                        </BadgeTooltipTrigger>
                     )}
                 </div>
             )}
