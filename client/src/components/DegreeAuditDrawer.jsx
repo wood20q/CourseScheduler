@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { canonicalizeCode } from '../utils/requirementEngine';
 
 function formatGroupProgress(group) {
@@ -22,6 +22,7 @@ function DegreeAuditDrawer({
   degreeOverrides = [],
   selectedProgramIds = [],
   expandedProgramId,
+  programFocusRequest = null,
   onExpandProgram,
   onToggleProgram,
   onQuickAddCourse,
@@ -31,6 +32,23 @@ function DegreeAuditDrawer({
   isReadOnly = false
 }) {
   const [localExpanded, setLocalExpanded] = useState({});
+  const [lastHandledFocusSeq, setLastHandledFocusSeq] = useState(null);
+  const programSectionRefs = useRef(new Map());
+
+  if (programFocusRequest?.seq != null && programFocusRequest.seq !== lastHandledFocusSeq) {
+    setLastHandledFocusSeq(programFocusRequest.seq);
+    const targetId = programFocusRequest.programId;
+    if (targetId && localExpanded[targetId] !== true) {
+      setLocalExpanded((prev) => ({ ...prev, [targetId]: true }));
+    }
+  }
+
+  useEffect(() => {
+    const targetId = programFocusRequest?.programId;
+    if (!targetId) return;
+    const sectionEl = programSectionRefs.current.get(targetId);
+    sectionEl?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [programFocusRequest]);
   const defaultGened = programsCatalog.find((p) => p.type === 'gened');
   const catalogByCode = new Map(
     catalogCourses.map((c) => [canonicalizeCode(c.code), c])
@@ -108,7 +126,17 @@ function DegreeAuditDrawer({
         {audit.programs.map((program) => {
           const expanded = isProgramExpanded(program.id);
           return (
-            <section key={program.id} className="degreeProgramAccordion">
+            <section
+              key={program.id}
+              ref={(el) => {
+                if (el) {
+                  programSectionRefs.current.set(program.id, el);
+                } else {
+                  programSectionRefs.current.delete(program.id);
+                }
+              }}
+              className="degreeProgramAccordion"
+            >
               <button
                 type="button"
                 className="degreeProgramAccordionHeader"

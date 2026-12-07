@@ -5,7 +5,7 @@ import {
     formatLocationLabel 
 } from "../utils/scheduleMigration";
 
-function TransferCreditsSection({ transferCourses = [], onAddClick, onCourseClick, isReadOnly = false }) {
+function TransferCreditsSection({ transferCourses = [], onAddClick, onCourseClick, onInspectProgramBadge, isReadOnly = false }) {
     const totalTransferCredits = calculateCredits(transferCourses);
     const transferLocation = createTransferLocation();
 
@@ -50,6 +50,7 @@ function TransferCreditsSection({ transferCourses = [], onAddClick, onCourseClic
                             degreeBadges={course.degreeBadges}
                             badgeContext="schedule"
                             surface="transfer"
+                            onInspectProgramBadge={onInspectProgramBadge}
                             onClickCourse={(courseData) =>
                                 onCourseClick ? onCourseClick(courseData, transferLocation) : undefined
                             }

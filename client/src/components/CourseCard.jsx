@@ -14,6 +14,7 @@ function CourseCard({
     degreeBadges = [],
     badgeContext = 'catalog',
     surface = 'catalog',
+    onInspectProgramBadge,
     onInspectRequirement,
     onSelectCourse, 
     onClickCourse,
@@ -70,6 +71,9 @@ function CourseCard({
                             aria-label={formatBadgeAriaLabel(badge, badgeContext)}
                             onClick={(e) => {
                                 e.stopPropagation();
+                                if (onInspectProgramBadge) {
+                                    onInspectProgramBadge(badge.programId);
+                                }
                             }}
                         >
                             {isTermSurface ? badge.meta.abbr : badge.meta.shortName}

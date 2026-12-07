@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import Year from './components/Year'
 import AvailableCourses from './components/AvailableCourses'
 import AddCourseDialog from './components/AddCourseDialog'
@@ -60,6 +60,8 @@ function App() {
   const [isAddTransferOpen, setIsAddTransferOpen] = useState(false)
   const [isAuditDrawerOpen, setIsAuditDrawerOpen] = useState(false)
   const [expandedProgramId, setExpandedProgramId] = useState(null)
+  const [programFocusRequest, setProgramFocusRequest] = useState(null)
+  const focusSeqRef = useRef(0)
 
   const {
     setStudentName,
@@ -238,6 +240,19 @@ function App() {
   const openAddCourseDialog = whenEditable(setSelectedCourse)
   const openAddTransferDialog = whenEditable(() => setIsAddTransferOpen(true))
 
+  const handleInspectProgramBadge = (programId) => {
+    if (!programId) return
+    setIsAuditDrawerOpen(true)
+    setExpandedProgramId(programId)
+    focusSeqRef.current += 1
+    setProgramFocusRequest({ programId, seq: focusSeqRef.current })
+  }
+
+  const closeAuditDrawer = () => {
+    setIsAuditDrawerOpen(false)
+    setProgramFocusRequest(null)
+  }
+
   const handleAddCourse = whenEditable(async (termList, course) => {
     try {
       const updatedSchedule = await apiAddCourse(termList, course, schedule)
@@ -361,10 +376,7 @@ function App() {
                 key={prog.id}
                 type="button"
                 className={`navProgramChip ${prog.status}`}
-                onClick={() => {
-                  setIsAuditDrawerOpen(true)
-                  setExpandedProgramId(prog.id)
-                }}
+                onClick={() => handleInspectProgramBadge(prog.id)}
               >
                 {prog.name} {prog.satisfiedGroupsCount}/{prog.totalGroupsCount}
               </button>
@@ -374,7 +386,13 @@ function App() {
             type="button"
             className={`btn-degree-audit-toggle ${isAuditDrawerOpen ? 'active' : ''}`}
             aria-expanded={isAuditDrawerOpen}
-            onClick={() => setIsAuditDrawerOpen((prev) => !prev)}
+            onClick={() => {
+              if (isAuditDrawerOpen) {
+                closeAuditDrawer()
+              } else {
+                setIsAuditDrawerOpen(true)
+              }
+            }}
           >
             Degree Audit
           </button>
@@ -465,6 +483,7 @@ function App() {
               selectedPrograms={selectedPrograms}
               openGroupCount={openRequirementGroupCount}
               catalogEligibilityMap={catalogEligibilityMap}
+              onInspectProgramBadge={handleInspectProgramBadge}
             />
           )}
         </div>
@@ -473,6 +492,7 @@ function App() {
             transferCourses={enrichedTransferCourses} 
             onAddClick={openAddTransferDialog}
             onCourseClick={(course, location) => setManagedCourse({ ...course, currentTerm: location })}
+            onInspectProgramBadge={handleInspectProgramBadge}
             isReadOnly={isReadOnly}
           />
           <div className="scheduleArea">
@@ -483,6 +503,7 @@ function App() {
                 yearList={year} 
                 onCourseClick={(course, termList) => setManagedCourse({ ...course, currentTerm: termList })}
                 onInspectRequirement={(course, validation) => setInspectedRequirement({ course, validation })}
+                onInspectProgramBadge={handleInspectProgramBadge}
               />
             ))}
           </div>
@@ -496,12 +517,13 @@ function App() {
             degreeOverrides={displayedSchedule.degreeOverrides || []}
             selectedProgramIds={displayedSchedule.degreePrograms || []}
             expandedProgramId={expandedProgramId}
+            programFocusRequest={programFocusRequest}
             onExpandProgram={setExpandedProgramId}
             onToggleProgram={handleToggleProgram}
             onQuickAddCourse={openAddCourseDialog}
             onAddOverride={handleAddDegreeOverride}
             onRemoveOverride={handleRemoveDegreeOverride}
-            onClose={() => setIsAuditDrawerOpen(false)}
+            onClose={closeAuditDrawer}
             isReadOnly={isReadOnly}
           />
         )}
