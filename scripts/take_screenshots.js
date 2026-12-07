@@ -471,6 +471,44 @@ async function run() {
   await sleep(600);
   await capture('09-degree-audit-drawer.png');
 
+  // 10. Requirement Satisfaction Badges, Program Filter Chips & Overflow Tooltip
+  await sendSession('Runtime.evaluate', {
+    expression: `(() => {
+      const chips = Array.from(document.querySelectorAll('.programSelectorChip'));
+      for (const name of ['Data Science', 'Computer Science Minor']) {
+        const btn = chips.find(b => b.textContent?.trim() === name);
+        if (btn && btn.getAttribute('aria-pressed') !== 'true') {
+          btn.click();
+        }
+      }
+    })()`
+  });
+  await sleep(400);
+
+  await sendSession('Runtime.evaluate', {
+    expression: `(() => {
+      const closeDrawerBtn = document.querySelector('.btn-close-drawer');
+      if (closeDrawerBtn) closeDrawerBtn.click();
+
+      const activeNeededBtn = document.querySelector('.btn-needed-filter.active');
+      if (activeNeededBtn) activeNeededBtn.click();
+
+      const csFilterChip = Array.from(document.querySelectorAll('.program-filter-chip'))
+        .find(b => b.textContent?.trim() === 'CS Major');
+      if (csFilterChip) csFilterChip.click();
+    })()`
+  });
+  await sleep(400);
+
+  await sendSession('Runtime.evaluate', {
+    expression: `(() => {
+      const overflowPill = document.querySelector('.degree-badge-overflow');
+      if (overflowPill) overflowPill.click();
+    })()`
+  });
+  await sleep(500);
+  await capture('10-requirement-badges.png');
+
   // Cleanup
   ws.close();
   chromeProc.kill();
