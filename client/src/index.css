@@ -353,6 +353,11 @@ main,
   cursor: pointer;
   transition: filter 0.12s ease, border-color 0.12s ease;
 }
+.degree-badge-pill.degree-badge-overflow {
+  background: var(--surface1, #45475a);
+  color: var(--text, #cdd6f4);
+  border-color: var(--surface2, #585b70);
+}
 .degree-badge-pill:hover {
   filter: brightness(1.1);
   border-color: var(--badge-color);
@@ -391,8 +396,43 @@ main,
   overflow: hidden;
 }
 
-.scheduleArea .course > :not(.code, .credits, .req-flag-container) {
+.scheduleArea .course.has-degree-badges {
+  gap: 0.35em;
+  padding-right: 0.95em;
+}
+
+.scheduleArea .course > :not(.code, .credits, .req-flag-container, .degree-badges, .degree-badge-rail) {
   display: none !important;
+}
+
+.scheduleArea .course > .degree-badges {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.22rem;
+  flex-shrink: 0;
+}
+
+.scheduleArea .course .degree-badge-pill {
+  padding: 0.1rem 0.4rem;
+  font-size: 0.68rem;
+  line-height: 1.2;
+}
+
+.scheduleArea .course > .degree-badge-rail {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 4px;
+  pointer-events: none;
+}
+
+.degree-badge-rail-seg {
+  flex: 1;
+  min-height: 2px;
 }
 
 .scheduleArea .course .code {
@@ -988,6 +1028,8 @@ main,
   border-radius: 10px;
   display: inline-block;
   align-self: flex-start;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .courseHeader {

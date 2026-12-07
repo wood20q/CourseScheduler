@@ -25,7 +25,12 @@ import {
   toggleCourseWaiver
 } from './utils/scheduleMigration'
 import { validateSchedule } from './utils/requirementEngine'
-import { evaluateDegreeAudit, getCatalogProgramEligibility, getNeededCourseCodesByProgram } from './utils/degreeAudit'
+import {
+  evaluateDegreeAudit,
+  getCatalogProgramEligibility,
+  getNeededCourseCodesByProgram,
+  buildCourseBadgeAttribution
+} from './utils/degreeAudit'
 import { getProgramMeta } from './utils/badgeMeta'
 import { useScheduleSharing } from './hooks/useScheduleSharing'
 
@@ -189,6 +194,10 @@ function App() {
     )
   }, [displayedSchedule.degreePrograms, degreeProgramsCatalog, catalogWithRules])
 
+  const scheduleAttributionMap = useMemo(() => {
+    return buildCourseBadgeAttribution(degreeAudit)
+  }, [degreeAudit])
+
   const openRequirementGroupCount = useMemo(() => {
     return degreeAudit.programs.reduce(
       (sum, prog) => sum + prog.groups.filter((g) => g.status !== 'satisfied').length,
@@ -309,20 +318,34 @@ function App() {
 
   const allScheduledCourses = (displayedSchedule.transferCourses || []).concat((displayedSchedule.years || []).flat(2))
 
-  // Enriched schedule for rendering with diagnostics
+  const enrichedTransferCourses = useMemo(() => {
+    return (displayedSchedule.transferCourses || []).map((course, cIdx) => {
+      const coordId = `transfer-${cIdx}`
+      return {
+        ...course,
+        coordId,
+        degreeBadges: scheduleAttributionMap.get(coordId) || []
+      }
+    })
+  }, [displayedSchedule.transferCourses, scheduleAttributionMap])
+
+  // Enriched schedule for rendering with diagnostics and Degree Audit badge attribution
   const enrichedYears = useMemo(() => {
     return (displayedSchedule.years || []).map((year, yIdx) => {
       return year.map((term, tIdx) => {
         return term.map((course, cIdx) => {
-          const diag = validationResult.diagnosticsMap.get(`term-${yIdx}-${tIdx}-${cIdx}`)
+          const coordId = `term-${yIdx}-${tIdx}-${cIdx}`
+          const diag = validationResult.diagnosticsMap.get(coordId)
           return {
             ...course,
-            validation: diag
+            coordId,
+            validation: diag,
+            degreeBadges: scheduleAttributionMap.get(coordId) || []
           }
         })
       })
     })
-  }, [displayedSchedule.years, validationResult.diagnosticsMap])
+  }, [displayedSchedule.years, validationResult.diagnosticsMap, scheduleAttributionMap])
 
   return (
     <div className="app-container">
@@ -447,7 +470,7 @@ function App() {
         </div>
         <div className="scheduleWrapper">
           <TransferCreditsSection 
-            transferCourses={displayedSchedule.transferCourses || []} 
+            transferCourses={enrichedTransferCourses} 
             onAddClick={openAddTransferDialog}
             onCourseClick={(course, location) => setManagedCourse({ ...course, currentTerm: location })}
             isReadOnly={isReadOnly}

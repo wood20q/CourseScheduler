@@ -80,17 +80,41 @@ export function getProgramMeta(program) {
   };
 }
 
+function formatBadgeGroups(badge) {
+  return (badge?.groups || [])
+    .map((g) => (g.isSubstitution ? `${g.groupName} (via substitution)` : g.groupName))
+    .join(', ');
+}
+
 /**
  * Formats an accessible label describing a Requirement Satisfaction Badge match.
  */
 export function formatBadgeAriaLabel(badge, context = 'catalog') {
   const prefix = context === 'catalog' ? 'Eligible for' : 'Satisfies';
   const typeLabel = badge?.meta?.typeLabel || 'Program';
-  const groupsText = (badge?.groups || [])
-    .map((g) => (g.isSubstitution ? `${g.groupName} (via substitution)` : g.groupName))
-    .join(', ');
+  const groupsText = formatBadgeGroups(badge);
   if (!groupsText) {
     return `${prefix} ${badge?.programName || 'Program'} (${typeLabel})`;
   }
   return `${prefix} ${badge?.programName || 'Program'} (${typeLabel}): ${groupsText}`;
+}
+
+/**
+ * Formats an accessible label summarizing hidden overflow programs on compact Term cards.
+ */
+export function formatOverflowBadgeAriaLabel(overflowBadges = []) {
+  const count = overflowBadges.length;
+  const details = overflowBadges
+    .map((badge) => {
+      const typeLabel = badge?.meta?.typeLabel || 'Program';
+      const groupsText = formatBadgeGroups(badge);
+      return groupsText
+        ? `${badge?.programName || 'Program'} (${typeLabel}: ${groupsText})`
+        : `${badge?.programName || 'Program'} (${typeLabel})`;
+    })
+    .join('; ');
+  const noun = count === 1 ? 'program' : 'programs';
+  return details
+    ? `${count} more matching ${noun}: ${details}`
+    : `${count} more matching ${noun}`;
 }
